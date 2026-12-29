@@ -1,0 +1,35 @@
+Print fonts bundled with 座位表编排器
+
+TW-Kai / 全字庫正楷體
+Copyright (c) Ministry of Digital Affairs, Taiwan.
+Licensed under the SIL Open Font License, Version 1.1, or the Open Government Data License, version 1.0.
+Source: https://data.gov.tw/dataset/5961
+This webfont is a subset of TW-Kai-98_1.ttf covering common Chinese, punctuation, and Latin characters.
+
+Tinos
+Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)
+Licensed under the SIL Open Font License, Version 1.1.
+Tinos is a metric-compatible Times New Roman substitute used when Times New Roman is not installed.
+
+Noto Serif SC / Noto Sans SC / Noto Sans
+Copyright 2014-2021 Adobe, with Reserved Font Name 'Source'.
+Licensed under the SIL Open Font License, Version 1.1.
+Noto Serif SC is used for 宋体, Noto Sans SC for 黑体, and Noto Sans as the Verdana fallback.
+
+Zhuque Fangsong / 朱雀仿宋
+Copyright 2023 Zhejiang JadeFoci Technology Co., Ltd.
+Licensed under the SIL Open Font License, Version 1.1.
+Source: https://github.com/TrionesType/zhuque
+This webfont is a subset used for 仿宋.
+
+Gelasio
+Copyright 2022 The Gelasio Project Authors.
+Licensed under the SIL Open Font License, Version 1.1.
+Gelasio is a Georgia-compatible substitute used when Georgia is not installed.
+
+Arimo
+Copyright 2023 The Arimo Project Authors.
+Licensed under the SIL Open Font License, Version 1.1.
+Arimo is an Arial-compatible substitute used when Arial is not installed.
+
+See OFL.txt for the full SIL Open Font License text.

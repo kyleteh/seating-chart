@@ -1,0 +1,185 @@
+import type { MouseEvent } from 'react'
+import { columnGroups, displayRows, isSeatEnabled, seatId } from '../lib/geometry'
+import { fitPrintMetrics } from '../lib/printLayout'
+import {
+  activePrintColors,
+  chineseFontStack,
+  latinFontStack,
+  type PrintRegion,
+  type PrintStyle,
+} from '../lib/printStyle'
+import { EnglishName } from './EnglishName'
+import type { ClassProject, Student } from '../lib/types'
+
+interface Props {
+  project: ClassProject
+  style: PrintStyle
+  interactive?: boolean
+  selectedRegion?: PrintRegion | null
+  onSelectRegion?: (region: PrintRegion, point?: { x: number; y: number }) => void
+}
+
+function studentMap(students: Student[]): Map<string, Student> {
+  return new Map(students.map((student) => [student.id, student]))
+}
+
+export function PrintSheet({ project, style, interactive = false, selectedRegion = null, onSelectRegion }: Props) {
+  const names = studentMap(project.students)
+  const rows = displayRows(project.layout)
+  const groups = columnGroups(project.layout)
+  const aisleCount = Math.max(0, groups.length - 1)
+  const { seatW, seatH } = fitPrintMetrics(project.layout.rows, project.layout.cols, aisleCount)
+  const colors = activePrintColors(style)
+  const chineseFamily = chineseFontStack(style.chineseFont)
+  const englishFamily = latinFontStack(style.englishFont)
+  const numberFamily = latinFontStack(style.numberFont)
+
+  const select = (region: PrintRegion) => (event: MouseEvent) => {
+    if (!interactive || style.mode !== 'color') return
+    event.stopPropagation()
+    onSelectRegion?.(region, { x: event.clientX, y: event.clientY })
+  }
+
+  const regionClass = (region: PrintRegion) =>
+    interactive && style.mode === 'color' && selectedRegion === region ? 'print-region-selected' : ''
+
+  return (
+    <div
+      className={`print-sheet landscape ${interactive ? 'print-sheet-interactive' : ''} ${regionClass('page')}`}
+      data-testid="print-sheet"
+      data-print-region="page"
+      onClick={select('page')}
+      style={{
+        ['--print-seat-w' as string]: `${seatW}mm`,
+        ['--print-seat-h' as string]: `${seatH}mm`,
+        ['--print-cn-size' as string]: `${style.chineseSize}px`,
+        ['--print-en-size' as string]: `${style.englishSize}px`,
+        ['--print-num-size' as string]: `${style.numberSize}px`,
+        ['--print-cn-font' as string]: chineseFamily,
+        ['--print-en-font' as string]: englishFamily,
+        ['--print-num-font' as string]: numberFamily,
+        ['--print-page' as string]: colors.page,
+        ['--print-cell' as string]: colors.cell,
+        ['--print-aisle' as string]: colors.aisle,
+        ['--print-teacher' as string]: colors.teacher,
+        ['--print-text' as string]: colors.text,
+        background: colors.page,
+        color: colors.text,
+        fontFamily: chineseFamily,
+      }}
+    >
+      <div
+        className={`print-title-box ${regionClass('text')}`}
+        data-print-region="text"
+        onClick={select('text')}
+      >
+        班级学生座位表
+      </div>
+      <div className="print-meta">
+        <div className="print-meta-left">
+          <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+            班级：
+          </span>
+          <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+            {project.className}
+          </span>
+        </div>
+        <div className="print-meta-right">
+          <div>
+            <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+              正班长：
+            </span>
+            <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+              {project.monitor || '—'}
+            </span>
+          </div>
+          <div>
+            <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+              副班长：
+            </span>
+            <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
+              {project.viceMonitor || '—'}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div
+        className={`print-podium ${regionClass('teacher')}`}
+        data-print-region="teacher"
+        onClick={select('teacher')}
+      >
+        教师用桌
+      </div>
+      <div className="print-grid">
+        {rows.map((row) => (
+          <div className="print-row" key={row}>
+            {groups.map((group, groupIndex) => (
+              <div className="print-group-wrap" key={`${row}-${group.join('-')}`}>
+                <div className="print-desk">
+                  {group.map((col) => {
+                    const id = seatId(row, col)
+                    const enabled = isSeatEnabled(project.layout, row, col)
+                    const student = enabled ? names.get(project.assignment[id] ?? '') : undefined
+                    return (
+                      <div
+                        className={`print-cell ${enabled ? '' : 'print-cell-blank'} ${regionClass('cell')}`}
+                        key={id}
+                        data-print-region="cell"
+                        onClick={select('cell')}
+                      >
+                        {student ? (
+                          <>
+                            <div className="print-name">
+                              <span
+                                className={`print-cn ${regionClass('text')}`}
+                                data-print-region="text"
+                                onClick={select('text')}
+                              >
+                                {student.chineseName}
+                              </span>
+                              <span
+                                className={`print-latin ${regionClass('text')}`}
+                                data-print-region="text"
+                                onClick={select('text')}
+                              >
+                                ({student.seatNumber})
+                              </span>
+                            </div>
+                            {project.showEnglish ? (
+                              <div
+                                className={`print-en-wrap ${regionClass('text')}`}
+                                data-print-region="text"
+                                onClick={select('text')}
+                              >
+                                <EnglishName
+                                  name={student.englishName}
+                                  className="print-en"
+                                  fontSizePx={style.englishSize}
+                                  minFontSizePx={style.englishSize}
+                                  allowShrink={false}
+                                  fontFamily={englishFamily}
+                                />
+                              </div>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+                {groupIndex < groups.length - 1 ? (
+                  <div
+                    className={`print-aisle ${regionClass('aisle')}`}
+                    data-print-region="aisle"
+                    aria-hidden="true"
+                    onClick={select('aisle')}
+                  />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
