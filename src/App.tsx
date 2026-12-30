@@ -69,7 +69,11 @@ import {
 import { createEmptyClass, createId, createSampleClass } from './lib/sample'
 import { activePrintColors, printFontLoadSpecs, type PrintRegion, type PrintStyle } from './lib/printStyle'
 import { solveSeating } from './lib/solver'
-import { loadStore, saveStore } from './lib/storage'
+import { loadStore, saveStore, STORAGE_KEY } from './lib/storage'
+import { DRIVE_SESSION_KEY } from './lib/driveConfig'
+import { decideStoreSave, listenForOtherTabs, mergeRemoteStore, parseStoredStore, sameSharedContent } from './lib/tabSync'
+import { buildCloudPayload } from './lib/driveSync'
+import { mergeConcurrentStores } from './lib/storeMerge'
 import { gridToText, readXlsxGrid } from './lib/xlsx'
 import type {
   AppStore,
@@ -136,9 +140,80 @@ export default function App() {
   const activeSeatCount = enabledSeatCount(project.layout)
   const balanceMessage = seatingBalanceMessage(activeSeatCount, project.students.length)
 
+  // Raw localStorage text this tab last read or wrote; used to notice writes from other tabs.
+  const baseRawRef = useRef<string | null | undefined>(undefined)
+  // The store object last applied from another tab; it is not written back.
+  const remoteStoreRef = useRef<AppStore | null>(null)
+
+  const applyRemoteStore = (remote: AppStore, raw: string | null) => {
+    baseRawRef.current = raw
+    const local = storeRef.current
+    if (sameSharedContent(local, remote)) return
+    const next = mergeRemoteStore(local, remote)
+    remoteStoreRef.current = next
+    storeRef.current = next
+    setStore(next)
+    // Another tab's change must not be undoable from here.
+    setPast([])
+    setFuture([])
+    const shown = activeClass(next)
+    if (shown.id !== activeClass(local).id) {
+      setSelectedSeat(null)
+      setSelectedStudent(null)
+    } else {
+      setSelectedStudent((id) => (id && !shown.students.some((student) => student.id === id) ? null : id))
+    }
+    setDeleteClassId((id) => (id && !next.classes.some((item) => item.id === id) ? null : id))
+    setSnapshotPrompt((prompt) =>
+      prompt && !next.classes.some((item) => item.snapshots.some((snapshot) => snapshot.id === prompt.id)) ? null : prompt,
+    )
+  }
+
   useEffect(() => {
-    saveStore(store)
+    if (baseRawRef.current === undefined) {
+      try {
+        baseRawRef.current = localStorage.getItem(STORAGE_KEY)
+      } catch {
+        baseRawRef.current = null
+      }
+    }
+    if (remoteStoreRef.current === store) return
+    let stored: string | null = null
+    try {
+      stored = localStorage.getItem(STORAGE_KEY)
+    } catch {
+      stored = null
+    }
+    const outgoing = JSON.stringify(store)
+    const base = baseRawRef.current ?? null
+    if (stored !== null && stored !== base && stored !== outgoing) {
+      const storedStore = parseStoredStore(stored)
+      const baseStore = parseStoredStore(base)
+      // Another tab wrote first and this tab also changed something: combine both instead of overwriting.
+      if (storedStore && baseStore && !sameSharedContent(store, baseStore) && !sameSharedContent(store, storedStore)) {
+        const merged = mergeConcurrentStores(baseStore, store, storedStore)
+        if (!sameSharedContent(merged, store) || merged.activeClassId !== store.activeClassId) {
+          remoteStoreRef.current = merged
+          storeRef.current = merged
+          setStore(merged)
+        }
+        saveStore(merged)
+        baseRawRef.current = JSON.stringify(merged)
+        return
+      }
+    }
+    const decision = decideStoreSave({ outgoing, stored, base, store })
+    if (decision === 'adopt-stored' && stored) {
+      const remote = parseStoredStore(stored)
+      if (remote) {
+        applyRemoteStore(remote, stored)
+        return
+      }
+    }
+    if (decision !== 'unchanged') saveStore(store)
+    baseRawRef.current = outgoing
   }, [store])
+
 
   useEffect(() => {
     document.documentElement.style.setProperty('--print-page', activePrintColors(store.printStyle).page)
@@ -184,6 +259,22 @@ export default function App() {
     rememberDriveMeta(next)
     drive.noteEdit(immediate)
   }
+
+  useEffect(() => {
+    return listenForOtherTabs((key, state) => {
+      if (state.store && state.raw !== baseRawRef.current) applyRemoteStore(state.store, state.raw)
+      const meta = state.meta
+      const mine = metaRef.current
+      if (meta.lastModifiedAt !== mine.lastModifiedAt || meta.lastExportedAt !== mine.lastExportedAt) {
+        const uploaded = meta.lastExportedAt !== mine.lastExportedAt
+        metaRef.current = meta
+        setDriveMeta(meta)
+        if (uploaded && state.store) drive.noteRemoteUpload(buildCloudPayload(state.store, meta.lastModifiedAt).text)
+      }
+      if (key === DRIVE_SESSION_KEY || key === STORAGE_KEY) drive.syncSessionFromStorage()
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {

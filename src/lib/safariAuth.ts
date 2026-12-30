@@ -154,6 +154,28 @@ export function readDriveToken(now = Date.now()): string | null {
   }
 }
 
+/** The stored token with its expiry, for handing it to another open tab of this browser. */
+export function readDriveTokenRecord(now = Date.now()): { token: string; expiresAt: number } | null {
+  const token = readDriveToken(now)
+  if (!token) return null
+  try {
+    const value = JSON.parse(sessionStorage.getItem(DRIVE_TOKEN_KEY) ?? 'null') as { expiresAt?: unknown } | null
+    if (!value || typeof value.expiresAt !== 'number') return null
+    return { token, expiresAt: value.expiresAt }
+  } catch {
+    return null
+  }
+}
+
+/** Keep a token received from another open tab, with that tab's original expiry. */
+export function storeDriveTokenUntil(token: string, expiresAt: number): void {
+  try {
+    sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token, expiresAt }))
+  } catch {
+    // Without sessionStorage the token simply lives in memory for this page.
+  }
+}
+
 export function clearDriveToken(): void {
   try {
     sessionStorage.removeItem(DRIVE_TOKEN_KEY)

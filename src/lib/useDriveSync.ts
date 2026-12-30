@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DriveStripPhase } from '../components/DriveSyncStrip'
-import { browserDriveRequest, buildCloudPayload, cloudClockFromText, createDriveWriteQueue, decideLoadedCloud, downloadCloudFile, DriveStatusError, openCloudArchive, readDriveSession, sameArchiveContent, storeFromCloudText, writeDriveSession, type DriveSession, type DriveWriteQueue, type OpenCloudResult } from './driveSync'
+import { browserDriveRequest, buildCloudPayload, cloudClockFromText, createDriveWriteQueue, decideLoadedCloud, downloadCloudFile, findCloudFile, DriveStatusError, openCloudArchive, readDriveSession, sameArchiveContent, storeFromCloudText, writeDriveSession, type DriveSession, type DriveWriteQueue, type OpenCloudResult } from './driveSync'
 import { isDriveDirty, markDriveSyncedThrough, type DriveMeta } from './driveGuard'
 import { cancelDriveSignIn, loadGoogleIdentity, requestDriveToken, revokeDriveToken, type DriveAuthFailure } from './googleAuth'
-import { beginRedirectLogin, clearDriveToken, consumeRedirectReturn, readDriveToken, redirectReturnMessage, storeDriveToken, usesRedirectLogin } from './safariAuth'
+import { beginRedirectLogin, clearDriveToken, consumeRedirectReturn, readDriveToken, readDriveTokenRecord, redirectReturnMessage, storeDriveToken, storeDriveTokenUntil, usesRedirectLogin } from './safariAuth'
+import { openTabChannel, withDriveLock, type SharedToken, type TabChannel } from './tabSync'
 import { saveStore } from './storage'
 import { track, trackRedirectLoginStart } from './analytics'
 import type { AppStore } from './types'
@@ -21,6 +22,8 @@ export interface DriveConflictState {
   localTime: string | null
   cloudTime: string | null
 }
+
+const FOCUS_CHECK_INTERVAL_MS = 30_000
 
 let cloudOpen: Promise<OpenCloudResult> | null = null
 
@@ -155,6 +158,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
           setSyncedAt(syncedAtIso)
           setPhase((current) => (current === 'reconnect' || current === 'conflict' ? current : 'synced'))
         },
+        runExclusive: withDriveLock,
         onError: (error) => {
           if (session !== sessionRef.current) return
           const status = typeof error === 'object' && error && 'status' in error ? Number((error as { status?: number }).status) : 0
@@ -243,12 +247,14 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     if (cancelled() || session !== sessionRef.current) return
     const payload = currentPayload()
     uploadedStampRef.current = payload.modifiedAt
-    const result = await beginOpen({
-      request: browserDriveRequest(() => tokenRef.current ?? ''),
-      local: metaRef.current,
-      payload: payload.text,
-      cachedFileId: fileIdRef.current,
-    })
+    const result = await withDriveLock(() =>
+      beginOpen({
+        request: browserDriveRequest(() => tokenRef.current ?? ''),
+        local: metaRef.current,
+        payload: payload.text,
+        cachedFileId: fileIdRef.current,
+      }),
+    )
     if (result.kind === 'created') baselineRef.current = payload.text
     applyOpen(result, () => cancelled() || session !== sessionRef.current)
   }
@@ -274,6 +280,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     if (returned.kind === 'token') {
       storeDriveToken(returned.token, returned.expiresIn)
       tokenRef.current = returned.token
+      announceToken()
       persist({ driveConnected: true, driveFileId: fileIdRef.current })
       void pullRef.current(() => cancelled)
       return () => {
@@ -289,12 +296,26 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     }
     if (!initial.driveConnected) return
     const saved = readDriveToken()
-    if (!saved) {
-      setPhase('reconnect')
-      return
+    if (saved) {
+      tokenRef.current = saved
+      void pullRef.current(() => cancelled)
+      return () => {
+        cancelled = true
+      }
     }
-    tokenRef.current = saved
-    void pullRef.current(() => cancelled)
+    // A newly opened tab has no sessionStorage token; another open tab of this browser may have one.
+    // Show the reconnect state meanwhile; it switches to reading if a token arrives.
+    setPhase('reconnect')
+    void getChannel().requestToken().then((shared) => {
+      if (cancelled) return
+      if (!shared || !readDriveSession(localStorage).driveConnected) {
+        setPhase('reconnect')
+        return
+      }
+      storeDriveTokenUntil(shared.token, shared.expiresAt)
+      tokenRef.current = shared.token
+      void pullRef.current(() => cancelled)
+    })
     return () => {
       cancelled = true
     }
@@ -358,6 +379,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     track('login-success')
     tokenRef.current = token.token
     storeDriveToken(token.token, token.expiresIn ?? 3600)
+    announceToken()
     try {
       persist({ driveConnected: true, driveFileId: fileIdRef.current })
       conflictRef.current = null
@@ -371,8 +393,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     return null
   }
 
-  const signOut = () => {
-    const token = tokenRef.current
+  const disconnectLocally = () => {
     clearDriveToken()
     setAuthNotice(null)
     sessionRef.current += 1
@@ -382,10 +403,139 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     baselineRef.current = null
     conflictRef.current = null
     setConflict(null)
-    revokeDriveToken(token)
-    persist({ driveConnected: false, driveFileId: fileIdRef.current })
     setPhase('signed-out')
   }
+
+  const signOut = () => {
+    const token = tokenRef.current
+    disconnectLocally()
+    revokeDriveToken(token)
+    persist({ driveConnected: false, driveFileId: fileIdRef.current })
+    getChannel().announceSignOut()
+  }
+
+  const announceToken = () => {
+    const record = readDriveTokenRecord()
+    if (record) getChannel().announceToken(record)
+  }
+
+  const acceptSharedToken = (shared: SharedToken) => {
+    if (tokenRef.current || authorizingRef.current) return
+    if (!readDriveSession(localStorage).driveConnected) return
+    storeDriveTokenUntil(shared.token, shared.expiresAt)
+    tokenRef.current = shared.token
+    void pullRef.current()
+  }
+
+  const channelRef = useRef<TabChannel | null>(null)
+  const remoteHandlers = useRef({ acceptSharedToken, disconnectLocally })
+  useEffect(() => {
+    remoteHandlers.current = { acceptSharedToken, disconnectLocally }
+  })
+  // Created on first use so it exists before the startup effect asks other tabs for a token.
+  const getChannel = () => {
+    if (!channelRef.current) {
+      channelRef.current = openTabChannel({
+        getToken: () => readDriveTokenRecord(),
+        onToken: (token) => remoteHandlers.current.acceptSharedToken(token),
+        onSignedOut: () => remoteHandlers.current.disconnectLocally(),
+      })
+    }
+    return channelRef.current
+  }
+  useEffect(() => {
+    getChannel()
+    return () => {
+      channelRef.current?.close()
+      channelRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Another tab changed the Drive session in localStorage. */
+  const syncSessionFromStorage = () => {
+    const session = readDriveSession(localStorage)
+    if (session.driveFileId) fileIdRef.current = session.driveFileId
+    if (!session.driveConnected) {
+      if (tokenRef.current || readyRef.current) disconnectLocally()
+      else setPhase('signed-out')
+      return
+    }
+    if (tokenRef.current) return
+    void (getChannel().requestToken()).then((shared) => {
+      if (shared) remoteHandlers.current.acceptSharedToken(shared)
+    })
+  }
+
+  /** Another tab uploaded, so its uploaded copy is now this tab's Drive baseline too. */
+  const noteRemoteUpload = (uploadedText: string | null) => {
+    if (uploadedText !== null && !conflictRef.current) baselineRef.current = uploadedText
+  }
+
+  const focusCheck = async () => {
+    const token = tokenRef.current
+    if (!token || !readDriveToken() || !readDriveSession(localStorage).driveConnected) return
+    if (conflictRef.current || authorizingRef.current || !readyRef.current) return
+    const session = sessionRef.current
+    const request = browserDriveRequest(() => tokenRef.current ?? '')
+    try {
+      const remote = await withDriveLock(async () => {
+        const fileId = (await findCloudFile(request)) ?? fileIdRef.current
+        if (!fileId) return null
+        fileIdRef.current = fileId
+        return downloadCloudFile(request, fileId)
+      })
+      if (remote === null || session !== sessionRef.current || conflictRef.current) return
+      if (remote === baselineRef.current) return
+      const local = currentPayload().text
+      if (sameArchiveContent(remote, local)) {
+        baselineRef.current = remote
+        return
+      }
+      if (!isDriveDirty(metaRef.current)) {
+        readyRef.current = adopt(remote)
+        return
+      }
+      // Unsynced local edits: only ask when the Drive copy is newer than what this browser last synced.
+      const cloudTime = timeOfCloud(remote)
+      const syncedAtLocal = metaRef.current.lastExportedAt
+      if (cloudTime && syncedAtLocal && cloudTime <= syncedAtLocal) return
+      showConflict(remote)
+    } catch (error) {
+      if (session !== sessionRef.current) return
+      const status = error instanceof DriveStatusError ? error.status : 0
+      if (status === 401 || status === 403) {
+        clearDriveToken()
+        tokenRef.current = null
+        readyRef.current = false
+        setPhase('reconnect')
+      }
+    }
+  }
+
+  const focusCheckRef = useRef(focusCheck)
+  useEffect(() => {
+    focusCheckRef.current = focusCheck
+  })
+  const lastFocusCheckRef = useRef(0)
+  if (lastFocusCheckRef.current === 0) lastFocusCheckRef.current = Date.now()
+  useEffect(() => {
+    const onActive = () => {
+      if (document.visibilityState === 'hidden') return
+      const now = Date.now()
+      if (now - lastFocusCheckRef.current < FOCUS_CHECK_INTERVAL_MS) return
+      lastFocusCheckRef.current = now
+      void focusCheckRef.current()
+    }
+    document.addEventListener('visibilitychange', onActive)
+    window.addEventListener('focus', onActive)
+    return () => {
+      document.removeEventListener('visibilitychange', onActive)
+      window.removeEventListener('focus', onActive)
+    }
+  }, [])
+
+
 
   const keepLocal = () => {
     const pending = conflictRef.current
@@ -433,5 +583,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     noteEdit,
     keepLocal,
     useCloud,
+    syncSessionFromStorage,
+    noteRemoteUpload,
   }
 }

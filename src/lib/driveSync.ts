@@ -294,6 +294,8 @@ export function createDriveWriteQueue(options: {
   onSynced?: (modifiedAt: string, syncedAt: string) => void
   onError?: (error: unknown) => void
   now?: () => Date
+  /** Serialize the check-and-write step, e.g. across tabs of the same browser. */
+  runExclusive?: <T>(task: () => Promise<T>) => Promise<T>
 }): DriveWriteQueue {
   const debounceMs = options.debounceMs ?? DRIVE_DEBOUNCE_MS
   const schedule = options.schedule ?? ((fn: () => void, ms: number) => setTimeout(fn, ms) as unknown as number)
@@ -313,6 +315,11 @@ export function createDriveWriteQueue(options: {
   }
 
   const pushLatest = async (): Promise<void> => {
+    if (options.runExclusive) return options.runExclusive(pushLatestNow)
+    return pushLatestNow()
+  }
+
+  const pushLatestNow = async (): Promise<void> => {
     pending = false
     let payload = options.getPayload()
     options.onSyncing?.()
