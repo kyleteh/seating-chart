@@ -152,7 +152,7 @@ export function DrivePreLoginModal({ fromOnboarding, onContinue, onCancel, error
           </div>
           <div>
             <dt>最小权限与隐私</dt>
-            <dd>只访问本工具创建的这个文件，无法查看或修改你 Drive 里的其他文件。数据只在你的浏览器和你自己的 Google Drive 之间传输。</dd>
+            <dd>只访问本工具创建的这个文件，无法查看或修改你 Drive 里的其他文件。学生名单和座位表数据只在你的浏览器和你自己的 Google Drive 之间传输。本网站另通过 GoatCounter 收集匿名使用统计，不包含学生或座位表数据。</dd>
           </div>
           <div>
             <dt>下一步</dt>

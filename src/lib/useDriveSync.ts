@@ -5,6 +5,7 @@ import { isDriveDirty, markDriveSyncedThrough, type DriveMeta } from './driveGua
 import { cancelDriveSignIn, loadGoogleIdentity, requestDriveToken, revokeDriveToken, type DriveAuthFailure } from './googleAuth'
 import { beginRedirectLogin, clearDriveToken, consumeRedirectReturn, readDriveToken, redirectReturnMessage, storeDriveToken, usesRedirectLogin } from './safariAuth'
 import { saveStore } from './storage'
+import { track, trackRedirectLoginStart } from './analytics'
 import type { AppStore } from './types'
 
 interface UseDriveSyncOptions {
@@ -261,10 +262,15 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     void loadGoogleIdentity()
   }, [])
 
+  const redirectAnalyticsTracked = useRef(false)
   useEffect(() => {
     let cancelled = false
     // Never call Google's token client on page load: it has no truly silent mode and can open a login popup.
     const returned = consumeRedirectReturn()
+    if (returned.kind !== 'none' && !redirectAnalyticsTracked.current) {
+      redirectAnalyticsTracked.current = true
+      track(returned.kind === 'token' ? 'login-success' : 'login-fail')
+    }
     if (returned.kind === 'token') {
       storeDriveToken(returned.token, returned.expiresIn)
       tokenRef.current = returned.token
@@ -309,12 +315,17 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     if (authorizingRef.current) return null
     setAuthNotice(null)
     if (usesRedirectLogin()) {
+      let trackedRedirect = false
       try {
         // Persist the latest local data before leaving the page.
         saveStore(storeRef.current)
+        trackedRedirect = true
+        trackRedirectLoginStart()
         beginRedirectLogin()
         setPhase('reading')
       } catch {
+        if (!trackedRedirect) track('login-start')
+        track('login-fail')
         callbacks.current.onToast('无法前往 Google 登录，请重试。本机数据仍然保留。')
         return 'failed'
       }
@@ -322,6 +333,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     }
     authorizingRef.current = true
     setAuthorizing(true)
+    track('login-start')
     let tokenPromise: ReturnType<typeof requestDriveToken>
     try {
       // Start authorization before any await so the browser keeps the user's click activation.
@@ -339,9 +351,11 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     authorizingRef.current = false
     setAuthorizing(false)
     if ('reason' in token) {
+      track('login-fail')
       setPhase(conflictRef.current ? 'conflict' : readDriveSession(localStorage).driveConnected ? 'reconnect' : 'signed-out')
       return token.reason
     }
+    track('login-success')
     tokenRef.current = token.token
     storeDriveToken(token.token, token.expiresIn ?? 3600)
     try {

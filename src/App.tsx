@@ -29,6 +29,7 @@ import {
 } from './lib/driveGuard'
 import { nudgeSeating } from './lib/nudge'
 import { useDriveSync } from './lib/useDriveSync'
+import { initAnalytics, track } from './lib/analytics'
 import { downloadBlob, downloadText } from './lib/format'
 import { buildA4LandscapePdf } from './lib/pdf'
 import {
@@ -164,6 +165,11 @@ export default function App() {
     onMeta: rememberDriveMeta,
     onToast: setToast,
   })
+
+  // useDriveSync registers its startup effect first, so any OAuth fragment is already removed.
+  useEffect(() => {
+    initAnalytics()
+  }, [])
 
   const afterLocalEdit = (immediate = false) => {
     const next = markDriveModified(metaRef.current)
@@ -309,6 +315,7 @@ export default function App() {
             : '已随机排座'
           : '座位已生成，全部条件已满足',
     )
+    track('random-seat')
   }
 
   const moveToBench = (studentId: string) => {
@@ -397,6 +404,7 @@ export default function App() {
     }
     updateProject(updateStudents(project, rowsToStudents(rows, project.students)), `已导入 ${rows.length} 名学生`)
     setRosterPaste('')
+    track('roster-import')
   }
 
   const onUpload = async (file: File) => {
@@ -455,7 +463,10 @@ export default function App() {
     const canvas = await capturePrintSheet()
     if (!canvas) return
     canvas.toBlob((blob) => {
-      if (blob) downloadBlob(`${project.className}-座位表.png`, blob)
+      if (blob) {
+        downloadBlob(`${project.className}-座位表.png`, blob)
+        track('export-png')
+      }
     })
   }
 
@@ -466,6 +477,7 @@ export default function App() {
     if (!jpeg) return
     const pdf = buildA4LandscapePdf(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height)
     downloadBlob(`${project.className}-座位表.pdf`, pdf)
+    track('export-pdf')
     setToast('已导出 A4 横向 PDF')
   }
 
@@ -481,6 +493,7 @@ export default function App() {
   const saveSnapshot = () => {
     updateProject(saveClassSnapshot(project, saveLabel), '已保存当前存档', true)
     setSaveLabel('')
+    track('snapshot-save')
   }
 
   const runNudge = () => {
@@ -490,6 +503,7 @@ export default function App() {
       return
     }
     updateProject({ ...project, assignment: outcome.assignment }, outcome.message)
+    track('nudge')
   }
 
   const shiftChart = (direction: 'left' | 'right' | 'forward' | 'back', message: string) => {
@@ -853,6 +867,7 @@ export default function App() {
                   onClick={() => {
                     const created = createEmptyClass(`班级 ${store.classes.length + 1}`)
                     commit({ ...store, classes: [...store.classes, created], activeClassId: created.id }, '已新建班级', true)
+                    track('class-create')
                   }}
                 >
                   新建班级
@@ -1011,7 +1026,10 @@ export default function App() {
                 <button className="btn primary" type="button" data-testid="export-pdf" onClick={() => void exportPdf()}>
                   导出 PDF
                 </button>
-                <button className="btn" type="button" data-testid="print-chart" onClick={() => window.print()}>
+                <button className="btn" type="button" data-testid="print-chart" onClick={() => {
+                  track('export-print')
+                  window.print()
+                }}>
                   打印
                 </button>
                 <button className="btn" type="button" onClick={() => void exportPng()}>
@@ -1043,7 +1061,7 @@ export default function App() {
                   }}
                 />
               </div>
-              <p className="help">未登录时数据只在本机。登录 Google Drive 后，存档会同步到你自己的云端硬盘。示例名单全部为虚构数据。</p>
+              <p className="help">未登录时，你的学生名单和座位表数据只在本机。登录 Google Drive 后，存档会同步到你自己的云端硬盘。网站使用 GoatCounter 统计匿名访问和功能使用次数，不发送学生或座位表数据。示例名单全部为虚构数据。</p>
             </section>
           </div>
         </aside>
