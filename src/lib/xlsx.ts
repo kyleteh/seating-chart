@@ -138,5 +138,17 @@ export async function readXlsxGrid(buffer: ArrayBuffer): Promise<string[][]> {
 }
 
 export function gridToText(grid: string[][]): string {
-  return grid.map((row) => row.join('\t')).join('\n')
+  const rows = Array.from(grid, (row) => Array.from(row ?? [], (cell) => (cell ?? '').replace(/[\t\r\n]+/g, ' ')))
+  let width = 0
+  for (const row of rows) {
+    row.forEach((cell, index) => {
+      if (cell.length > 0) width = Math.max(width, index + 1)
+    })
+  }
+  return rows
+    .map((row) => {
+      if (!row.some((cell) => cell.length > 0)) return ''
+      return Array.from({ length: width }, (_, index) => row[index] ?? '').join('\t')
+    })
+    .join('\n')
 }
