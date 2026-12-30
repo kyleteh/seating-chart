@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url":"https://kyleteh.github.io/seating-chart/"}
 import goatScript from './__fixtures__/goatcounter-count.js.txt?raw'
+import indexHtmlSource from '../../index.html?raw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -292,6 +293,38 @@ describe('analytics in the app', () => {
     expect(payload).not.toContain('PrivateClassName')
     expect(payload).not.toContain('陈予安')
   }, 15000)
+
+  it('opens the feedback form from both links and records feedback-open', async () => {
+    const footer = document.createElement('footer')
+    const indexHtml = new DOMParser().parseFromString(indexHtmlSource, 'text/html')
+    footer.append(document.importNode(indexHtml.querySelector('.site-footer')!, true))
+    document.body.appendChild(footer)
+
+    await mount()
+    await loadScript()
+    const analytics = await import('./analytics')
+    const feedback = await import('./feedback')
+    feedback.bindFooterFeedback()
+
+    for (const id of ['feedback-open', 'footer-feedback']) {
+      const link = document.querySelector<HTMLAnchorElement>('[data-testid="' + id + '"]')
+      expect(link).toBeTruthy()
+      expect(link!.textContent?.trim()).toBe('意见反馈')
+      expect(link!.getAttribute('href')).toBe('https://docs.google.com/forms/d/e/1FAIpQLSetE1rMIntQ5RACrqFTygqP-JNIgqh7x7x5AoaoVQuluBkIiw/viewform')
+      expect(link!.target).toBe('_blank')
+      expect(link!.rel).toBe('noopener noreferrer')
+      expect(link!.closest('.no-print')).toBeTruthy()
+
+      link!.addEventListener('click', (event) => event.preventDefault(), { once: true })
+      await act(async () => link!.click())
+    }
+    await settle()
+
+    expect(events()).toEqual(['feedback-open', 'feedback-open'])
+    expect(sent.join(' ')).not.toContain('PrivateClassName')
+    analytics.track('feedback-open')
+    expect(events()).toHaveLength(3)
+  })
 
   it('does not load analytics outside the production host', async () => {
     setUrl('http://localhost:5173/seating-chart/?test=1')

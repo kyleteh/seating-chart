@@ -32,6 +32,7 @@ import {
 import { nudgeSeating } from './lib/nudge'
 import { useDriveSync } from './lib/useDriveSync'
 import { initAnalytics, track } from './lib/analytics'
+import { FEEDBACK_URL } from './lib/feedback'
 import { downloadBlob, downloadText } from './lib/format'
 import { buildA4LandscapePdf } from './lib/pdf'
 import {
@@ -966,7 +967,19 @@ export default function App() {
         <aside className={`side ${pageTab === 'roster' || pageTab === 'rules' || pageTab === 'print' ? '' : 'page-hidden'}`}>
           <div className={`side-block ${pageTab === 'roster' ? '' : 'page-hidden'}`}>
             <section className="panel">
-              <h2>班级与名单</h2>
+              <div className="roster-feedback-head">
+                <h2>班级与名单</h2>
+                <a
+                className="feedback-button no-print"
+                data-testid="feedback-open"
+                href={FEEDBACK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track('feedback-open')}
+              >
+                意见反馈
+              </a>
+              </div>
               <div className="action-row" style={{ marginBottom: 10 }}>
                 <button
                   className="btn"

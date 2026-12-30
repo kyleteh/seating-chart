@@ -15,6 +15,7 @@ const EVENTS = {
   'export-print': 'Print chart',
   'export-pdf': 'Export PDF',
   'export-png': 'Export PNG',
+  'feedback-open': 'Feedback opened',
 } as const
 
 export type AnalyticsEvent = keyof typeof EVENTS

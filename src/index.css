@@ -596,3 +596,24 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .drive-sync.reconnect, .drive-sync.signed-out { flex-wrap: wrap; }
 .drive-auth-notice { flex: 1 0 100%; margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: #70400b; font-size: 13px; font-weight: 600; line-height: 1.5; }
+
+.roster-feedback-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px;
+}
+.panel .roster-feedback-head h2 { margin: 0; }
+.feedback-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: transparent; color: var(--teal-dark);
+  font-size: 13px; white-space: nowrap; text-decoration: none;
+}
+.feedback-button:hover { background: var(--card); }
+.site-footer a.footer-feedback {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 8px;
+}
+@media print {
+  .feedback-button, .footer-feedback { display: none !important; }
+}
