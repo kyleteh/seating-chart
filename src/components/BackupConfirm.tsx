@@ -1,6 +1,7 @@
 import type { BackupApplyMode, ParsedBackup } from '../lib/backup'
 import { compareArchiveTimes, countsOf, type ArchiveCounts } from '../lib/archiveCompare'
 import { ArchiveComparison } from './ArchiveComparison'
+import { t } from '../i18n'
 
 interface BackupConfirmProps {
   pending: ParsedBackup
@@ -14,42 +15,42 @@ export function BackupConfirm({ pending, lastModifiedAt, localCounts, onConfirm,
   const fileTime = pending.preview.exportedAt
   const { result, summary } = compareArchiveTimes(lastModifiedAt, fileTime)
   const warning =
-    result === 'local' ? '注意：这份备份较旧，确定要用旧版覆盖吗？'
-    : result === 'unknown' ? `${summary}。请确认是不是想要的备份再读取。`
-    : result === 'equal' ? '两份时间相同，但内容仍可能不同，请确认后再读取。'
-    : '这份备份较新，可放心读取恢复'
+    result === 'local' ? t('backupOlderWarning')
+    : result === 'unknown' ? t('backupUnknownWarning', { summary })
+    : result === 'equal' ? t('backupEqualWarning')
+    : t('backupNewerOk')
 
   return (
     <div className="overlay" data-testid="backup-confirm">
       <div className="modal backup-modal sync-modal" role="dialog" aria-modal="true" aria-labelledby="backup-confirm-title">
-        <h2 id="backup-confirm-title">确认读取备份</h2>
+        <h2 id="backup-confirm-title">{t('backupConfirmTitle')}</h2>
         <ArchiveComparison kind="file" localTime={lastModifiedAt} otherTime={fileTime} localCounts={localCounts} otherCounts={countsOf(pending.classes)} />
         <p>{warning}</p>
         <p>
-          {pending.preview.scope === 'all' ? '全部班级备份' : '单个班级备份'}
-          {pending.preview.legacy ? '（旧版文件）' : ''}
+          {pending.preview.scope === 'all' ? t('backupAllClasses') : t('backupOneClass')}
+          {pending.preview.legacy ? t('backupLegacy') : ''}
         </p>
         <ul className="backup-preview">
-          <li>班级：{pending.preview.classNames.join('、')}</li>
-          <li>学生：{pending.preview.studentCount} 人</li>
+          <li>{t('backupClasses', { names: pending.preview.classNames.join(t('listSep')) })}</li>
+          <li>{t('backupStudents', { n: pending.preview.studentCount })}</li>
         </ul>
         <div className="backup-actions">
           {pending.scope === 'all' ? (
             <>
               <button className="btn primary" type="button" data-testid="backup-merge" onClick={() => onConfirm('merge')}>
-                合并导入（保留现有其他班级）
+                {t('backupMerge')}
               </button>
               <button className="btn danger" type="button" data-testid="backup-replace" onClick={() => onConfirm('replace')}>
-                完全覆盖全部数据
+                {t('backupReplace')}
               </button>
             </>
           ) : (
             <button className="btn primary" type="button" data-testid="backup-import-class" onClick={() => onConfirm('merge')}>
-              导入此班级
+              {t('backupImportClass')}
             </button>
           )}
           <button className="btn" type="button" data-testid="backup-cancel" onClick={onCancel}>
-            取消
+            {t('cancel')}
           </button>
         </div>
       </div>

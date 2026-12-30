@@ -10,6 +10,7 @@ import {
 } from '../lib/printStyle'
 import { EnglishName } from './EnglishName'
 import type { ClassProject, Student } from '../lib/types'
+import { t, useLang } from '../i18n'
 
 interface Props {
   project: ClassProject
@@ -24,6 +25,7 @@ function studentMap(students: Student[]): Map<string, Student> {
 }
 
 export function PrintSheet({ project, style, interactive = false, selectedRegion = null, onSelectRegion }: Props) {
+  const lang = useLang()
   const names = studentMap(project.students)
   const rows = displayRows(project.layout)
   const groups = columnGroups(project.layout)
@@ -45,7 +47,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
 
   return (
     <div
-      className={`print-sheet landscape ${interactive ? 'print-sheet-interactive' : ''} ${regionClass('page')}`}
+      className={`print-sheet landscape lang-${lang} ${interactive ? 'print-sheet-interactive' : ''} ${regionClass('page')}`}
       data-testid="print-sheet"
       data-print-region="page"
       onClick={select('page')}
@@ -73,12 +75,12 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
         data-print-region="text"
         onClick={select('text')}
       >
-        班级学生座位表
+        {t('sheetTitle')}
       </div>
       <div className="print-meta">
         <div className="print-meta-left">
           <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
-            班级：
+            {t('sheetClass')}
           </span>
           <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
             {project.className}
@@ -87,7 +89,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
         <div className="print-meta-right">
           <div>
             <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
-              正班长：
+              {t('sheetMonitor')}
             </span>
             <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
               {project.monitor || '—'}
@@ -95,7 +97,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
           </div>
           <div>
             <span className={`print-meta-label ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
-              副班长：
+              {t('sheetViceMonitor')}
             </span>
             <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
               {project.viceMonitor || '—'}
@@ -108,7 +110,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
         data-print-region="teacher"
         onClick={select('teacher')}
       >
-        教师用桌
+        {t('sheetTeacher')}
       </div>
       <div className="print-grid">
         {rows.map((row) => (

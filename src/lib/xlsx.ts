@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 const EOCD = 0x06054b50
 const CENTRAL = 0x02014b50
 const LOCAL = 0x04034b50
@@ -16,14 +17,14 @@ function findEocd(bytes: Uint8Array): number {
   for (let i = bytes.length - 22; i >= min; i -= 1) {
     if (u32(view, i) === EOCD) return i
   }
-  throw new Error('无法识别该 Excel 文件')
+  throw new Error(t('xlsxUnknown'))
 }
 
 async function inflate(data: Uint8Array, method: number): Promise<Uint8Array> {
   if (method === 0) return data
-  if (method !== 8) throw new Error('暂不支持该 Excel 压缩方式')
+  if (method !== 8) throw new Error(t('xlsxCompression'))
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error('当前浏览器无法解压 Excel 文件')
+    throw new Error(t('xlsxNoDecompress'))
   }
   const copy = new Uint8Array(data.byteLength)
   copy.set(data)
@@ -41,7 +42,7 @@ async function unzip(buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>()
 
   for (let i = 0; i < entries; i += 1) {
-    if (u32(view, offset) !== CENTRAL) throw new Error('Excel 文件目录损坏')
+    if (u32(view, offset) !== CENTRAL) throw new Error(t('xlsxDirBroken'))
     const method = u16(view, offset + 10)
     const compressed = u32(view, offset + 20)
     const nameLen = u16(view, offset + 28)
@@ -49,7 +50,7 @@ async function unzip(buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> {
     const commentLen = u16(view, offset + 32)
     const localOffset = u32(view, offset + 42)
     const name = new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLen))
-    if (u32(view, localOffset) !== LOCAL) throw new Error('Excel 文件内容损坏')
+    if (u32(view, localOffset) !== LOCAL) throw new Error(t('xlsxContentBroken'))
     const localNameLen = u16(view, localOffset + 26)
     const localExtraLen = u16(view, localOffset + 28)
     const dataStart = localOffset + 30 + localNameLen + localExtraLen
@@ -113,7 +114,7 @@ function firstSheetPath(files: Map<string, Uint8Array>): string {
   }
   if (files.has('xl/worksheets/sheet1.xml')) return 'xl/worksheets/sheet1.xml'
   const fallback = [...files.keys()].find((name) => name.startsWith('xl/worksheets/sheet'))
-  if (!fallback) throw new Error('Excel 中没有找到工作表')
+  if (!fallback) throw new Error(t('xlsxNoSheet'))
   return fallback
 }
 

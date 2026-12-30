@@ -1,4 +1,5 @@
 import type { AdjacentScope, Layout, NotAdjacentScope, SeatPos } from './types'
+import { t } from '../i18n'
 
 export const MIN_DIM = 3
 export const MAX_DIM = 12
@@ -93,10 +94,10 @@ export function seatingBalanceMessage(activeSeatCount: number, studentCount: num
   if (activeSeatCount === studentCount) return null
   if (activeSeatCount > studentCount) {
     const extra = activeSeatCount - studentCount
-    return `无法排座：可排座位数（${activeSeatCount}）多于学生人数（${studentCount}），多出 ${extra} 个座位。请点击多余格子左下角的 × 禁用，或调整行列数。`
+    return t('balanceTooMany', { seats: activeSeatCount, students: studentCount, extra })
   }
   const missing = studentCount - activeSeatCount
-  return `无法排座：可排座位数（${activeSeatCount}）少于学生人数（${studentCount}），缺少 ${missing} 个座位。请恢复部分禁用格子，或增加行列数。`
+  return t('balanceTooFew', { seats: activeSeatCount, students: studentCount, missing })
 }
 
 export function hasAisleBetween(layout: Layout, colA: number, colB: number): boolean {
@@ -238,21 +239,21 @@ export function applyPreset(presetId: string, previous?: Layout): Layout {
 }
 
 export function adjacentScopeLabel(scope: AdjacentScope): string {
-  if (scope === 'lr') return '仅左右相邻（含同桌与隔走道）'
-  if (scope === 'fb') return '仅前后相邻'
-  return '前后或左右（含同桌）'
+  if (scope === 'lr') return t('scopeAdjLr')
+  if (scope === 'fb') return t('scopeAdjFb')
+  return t('scopeAdjBoth')
 }
 
 export function notAdjacentScopeLabel(scope: NotAdjacentScope, includeDiagonal = false): string {
   const base =
     scope === 'desk'
-      ? '仅不同桌'
+      ? t('scopeNotDesk')
       : scope === 'lr'
-        ? '仅不左右相邻'
+        ? t('scopeNotLr')
         : scope === 'fb'
-          ? '仅不前后相邻'
-          : '前后左右都不相邻（含同桌与隔走道）'
-  return includeDiagonal ? `${base}，含斜对角` : base
+          ? t('scopeNotFb')
+          : t('scopeNotBoth')
+  return includeDiagonal ? t('scopeWithDiagonal', { base }) : base
 }
 
 export function relationLabel(

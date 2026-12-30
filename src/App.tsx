@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { localeTag, t, useLang } from './i18n'
+import { LanguageSwitch } from './components/LanguageSwitch'
 import html2canvas from 'html2canvas'
 import { DimensionField } from './components/DimensionField'
 import { BackupConfirm } from './components/BackupConfirm'
@@ -102,6 +104,7 @@ function replaceClass(store: AppStore, project: ClassProject): AppStore {
 }
 
 export default function App() {
+  // Re-render translated text when the language changes.
   const [store, setStore] = useState<AppStore>(() => loadStore())
   const [past, setPast] = useState<AppStore[]>([])
   const [future, setFuture] = useState<AppStore[]>([])
@@ -137,7 +140,11 @@ export default function App() {
   const backupFileRef = useRef<HTMLInputElement>(null)
   const printRef = useRef<HTMLDivElement>(null)
   const project = activeClass(store)
-  const conflicts = useMemo(() => detectConflicts(project), [project])
+  const lang = useLang()
+  const conflicts = useMemo(() => {
+    void lang
+    return detectConflicts(project)
+  }, [project, lang])
   const names = useMemo(() => studentById(project.students), [project.students])
   const activeSeatCount = enabledSeatCount(project.layout)
   const balanceMessage = seatingBalanceMessage(activeSeatCount, project.students.length)
@@ -301,7 +308,7 @@ export default function App() {
     try {
       setPendingBackup(parseBackupText(await file.text()))
     } catch (error) {
-      setToast(error instanceof Error ? error.message : '无法读取这个备份文件')
+      setToast(error instanceof Error ? error.message : t('backupReadFailed'))
     }
   }
 
@@ -310,10 +317,10 @@ export default function App() {
     const next = applyBackup(store, pendingBackup, mode)
     const message =
       mode === 'replace'
-        ? `已覆盖为备份中的 ${pendingBackup.classes.length} 个班级`
+        ? t('backupReplaced', { n: pendingBackup.classes.length })
         : pendingBackup.scope === 'class'
-          ? `已导入班级 ${pendingBackup.classes[0]?.className ?? ''}`.trim()
-          : `已合并导入 ${pendingBackup.classes.length} 个班级`
+          ? t('backupImportedClass', { name: pendingBackup.classes[0]?.className ?? '' }).trim()
+          : t('backupMerged', { n: pendingBackup.classes.length })
     setPendingBackup(null)
     commit(next, message, true)
     setSelectedSeat(null)
@@ -411,31 +418,31 @@ export default function App() {
     updateProject(
       next,
       result.conflicts.length
-        ? `已生成座位，仍有 ${result.conflicts.length} 处条件未完全满足`
+        ? t('generatedWithConflicts', { n: result.conflicts.length })
         : reshuffle
           ? lockedCount
-            ? `已随机重排未锁定座位，保留已锁 ${lockedCount} 座`
-            : '已随机排座'
-          : '座位已生成，全部条件已满足',
+            ? t('reshuffledKept', { n: lockedCount })
+            : t('reshuffled')
+          : t('generatedOk'),
     )
     track('random-seat')
   }
 
   const moveToBench = (studentId: string) => {
-    updateProject(moveStudentToBench(project, studentId), '已移到暂存区')
+    updateProject(moveStudentToBench(project, studentId), t('movedToBench'))
     setSelectedSeat(null)
     setSelectedStudent(null)
   }
 
   const handleSeatClick = (seat: string, row: number, col: number) => {
     if (!isSeatEnabled(project.layout, row, col)) {
-      updateProject(toggleSeatEnabled(project, row, col), '已恢复该座位')
+      updateProject(toggleSeatEnabled(project, row, col), t('seatRestored'))
       setSelectedSeat(null)
       setSelectedStudent(null)
       return
     }
     if (layoutMode) {
-      updateProject(toggleSeatEnabled(project, row, col), '已禁止该座位排座')
+      updateProject(toggleSeatEnabled(project, row, col), t('seatDisabled'))
       setSelectedSeat(null)
       setSelectedStudent(null)
       return
@@ -445,7 +452,7 @@ export default function App() {
       if (!selectedStudent) {
         setSelectedStudent(occupant)
         setSelectedSeat(seat)
-        setToast('再点另一位同学以添加规则')
+        setToast(t('tapAnotherForRule'))
         return
       }
       if (selectedStudent !== occupant) {
@@ -456,7 +463,7 @@ export default function App() {
           adjacentScope: 'both',
           notAdjacentScope: 'both',
         }
-        updateProject(upsertRule(project, rule), `已添加「${ruleTitle(rule)}」`)
+        updateProject(upsertRule(project, rule), t('ruleAddedNamed', { rule: ruleTitle(rule) }))
         setPendingRule(null)
         setSelectedStudent(null)
         setSelectedSeat(null)
@@ -464,13 +471,13 @@ export default function App() {
       }
     }
     if (selectedStudent && !findStudentSeat(project, selectedStudent)) {
-      updateProject(placeStudent(project, selectedStudent, seat), occupant ? '已与暂存区同学互换' : '已从暂存区入座')
+      updateProject(placeStudent(project, selectedStudent, seat), occupant ? t('swappedWithBench') : t('placedFromBench'))
       setSelectedStudent(null)
       setSelectedSeat(null)
       return
     }
     if (selectedStudent && !occupant) {
-      updateProject(placeStudent(project, selectedStudent, seat), '已安排入座')
+      updateProject(placeStudent(project, selectedStudent, seat), t('placed'))
       setSelectedStudent(null)
       setSelectedSeat(null)
       return
@@ -482,7 +489,7 @@ export default function App() {
       return
     }
     if (selectedSeat && selectedSeat !== seat) {
-      updateProject(dropOntoSeat(project, { kind: 'seat', id: selectedSeat }, seat), '已交换座位')
+      updateProject(dropOntoSeat(project, { kind: 'seat', id: selectedSeat }, seat), t('swappedSeats'))
       setSelectedSeat(null)
       setSelectedStudent(null)
       return
@@ -495,17 +502,17 @@ export default function App() {
     const occupied = Boolean(project.assignment[targetSeat])
     updateProject(
       dropOntoSeat(project, from, targetSeat),
-      from.kind === 'student' ? (occupied ? '已与暂存区同学互换' : '已从暂存区入座') : '已交换座位',
+      from.kind === 'student' ? (occupied ? t('swappedWithBench') : t('placedFromBench')) : t('swappedSeats'),
     )
   }
 
   const importRosterRows = (text: string) => {
     const rows = parseRosterText(text)
     if (rows.length === 0) {
-      setToast('没有识别到学生名单')
+      setToast(t('rosterNotRecognized'))
       return
     }
-    updateProject(updateStudents(project, rowsToStudents(rows, project.students)), `已导入 ${rows.length} 名学生`)
+    updateProject(updateStudents(project, rowsToStudents(rows, project.students)), t('rosterImported', { n: rows.length }))
     setRosterPaste('')
     track('roster-import')
   }
@@ -521,7 +528,7 @@ export default function App() {
       importRosterRows(gridToText(grid))
       return
     }
-    setToast('请上传 csv 或 xlsx 文件')
+    setToast(t('uploadRosterType'))
   }
 
   const capturePrintSheet = async () => {
@@ -567,7 +574,7 @@ export default function App() {
     if (!canvas) return
     canvas.toBlob((blob) => {
       if (blob) {
-        downloadBlob(`${project.className}-座位表.png`, blob)
+        downloadBlob(`${project.className}-${t('exportSuffix')}.png`, blob)
         track('export-png')
       }
     })
@@ -579,9 +586,9 @@ export default function App() {
     const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.93))
     if (!jpeg) return
     const pdf = buildA4LandscapePdf(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height)
-    downloadBlob(`${project.className}-座位表.pdf`, pdf)
+    downloadBlob(`${project.className}-${t('exportSuffix')}.pdf`, pdf)
     track('export-pdf')
-    setToast('已导出 A4 横向 PDF')
+    setToast(t('pdfExported'))
   }
 
   const exportCsv = () => {
@@ -590,11 +597,11 @@ export default function App() {
       const pos = seat ? parseSeatId(seat) : null
       return { student, row: pos?.row, col: pos?.col }
     })
-    downloadText(`${project.className}-座位表.csv`, studentsToCsv(project.students, rows), 'text/csv;charset=utf-8')
+    downloadText(`${project.className}-${t('exportSuffix')}.csv`, studentsToCsv(project.students, rows), 'text/csv;charset=utf-8')
   }
 
   const saveSnapshot = () => {
-    updateProject(saveClassSnapshot(project, saveLabel), '已保存当前存档', true)
+    updateProject(saveClassSnapshot(project, saveLabel), t('snapshotSaved'), true)
     setSaveLabel('')
     track('snapshot-save')
   }
@@ -603,9 +610,9 @@ export default function App() {
     if (!snapshotPrompt) return
     const { action, id, name } = snapshotPrompt
     setSnapshotPrompt(null)
-    if (action === 'overwrite') updateProject(overwriteClassSnapshot(project, id), `已覆盖存档「${name}」`, true)
-    else if (action === 'restore') updateProject(restoreClassSnapshot(project, id), '已恢复该存档')
-    else updateProject(deleteClassSnapshot(project, id), '已删除存档')
+    if (action === 'overwrite') updateProject(overwriteClassSnapshot(project, id), t('snapshotOverwritten', { name }), true)
+    else if (action === 'restore') updateProject(restoreClassSnapshot(project, id), t('snapshotRestored'))
+    else updateProject(deleteClassSnapshot(project, id), t('snapshotDeleted'))
   }
 
   const runNudge = () => {
@@ -644,7 +651,7 @@ export default function App() {
         const saved = parseStoredStore(raw)
         if (saved && !canRestoreSample(saved)) {
           applyRemoteStore(saved, raw)
-          setToast('班级数据已更新，未恢复示例班级')
+          setToast(t('sampleSkipped'))
           return
         }
       }
@@ -653,10 +660,10 @@ export default function App() {
     }
     const next = restoreSampleStore(latest)
     if (!next) {
-      setToast('班级数据已更新，未恢复示例班级')
+      setToast(t('sampleSkipped'))
       return
     }
-    commit(next, '已恢复示例班级')
+    commit(next, t('sampleRestored'))
   }
   const selected = selectedStudent ? names.get(selectedStudent) : undefined
   const filteredStudents = project.students.filter((student) => {
@@ -676,8 +683,8 @@ export default function App() {
 
   const createClass = () => {
     setClassMenuOpen(false)
-    const created = createEmptyClass(`班级 ${store.classes.length + 1}`)
-    commit({ ...store, classes: [...store.classes, created], activeClassId: created.id }, '已新建班级', true)
+    const created = createEmptyClass(t('newClassName', { n: store.classes.length + 1 }))
+    commit({ ...store, classes: [...store.classes, created], activeClassId: created.id }, t('classCreated'), true)
     setSelectedSeat(null)
     setSelectedStudent(null)
     setSaveLabel('')
@@ -701,7 +708,7 @@ export default function App() {
     const target = store.classes.find((item) => item.id === deleteClassId)
     const next = removeClass(store, deleteClassId)
     if (!next || !target) {
-      setToast('至少保留一个班级')
+      setToast(t('keepOneClass'))
       closeDeleteClass()
       return
     }
@@ -715,7 +722,7 @@ export default function App() {
     }
     closeDeleteClass()
     afterLocalEdit(true)
-    setToast(`已删除班级「${target.className}」`)
+    setToast(t('classDeleted', { name: target.className }))
   }
 
   const generateAndShowChart = () => {
@@ -742,7 +749,7 @@ export default function App() {
     >
       <header className="topbar no-print">
         <div className="brand">
-          <h1>班级座位表编排器</h1>
+          <h1>{t('appTitle')}</h1>
         </div>
         <div className="class-switcher">
           <button
@@ -750,7 +757,7 @@ export default function App() {
             type="button"
             aria-haspopup="menu"
             aria-expanded={classMenuOpen}
-            aria-label="选择班级"
+            aria-label={t('chooseClass')}
             data-testid="class-switcher"
             onClick={() => setClassMenuOpen((open) => !open)}
           >
@@ -781,7 +788,7 @@ export default function App() {
                         askDeleteClass(item.id)
                       }}
                     >
-                      删除
+                      {t('delete')}
                     </button>
                   ) : null}
                 </div>
@@ -789,19 +796,19 @@ export default function App() {
               <div className="class-menu-divider" />
               <button className="class-menu-item" type="button" role="menuitem" data-testid="new-class" onClick={createClass}>
                 <span className="class-menu-check" aria-hidden="true">＋</span>
-                <span>新建班级</span>
+                <span>{t('newClass')}</span>
               </button>
             </div>
           ) : null}
         </div>
-        <nav className="page-tabs" aria-label="页面">
+        <nav className="page-tabs" aria-label={t('pagesLabel')}>
           {(
             [
-              ['chart', '座位表'],
-              ['roster', '名单'],
-              ['rules', '条件'],
-              ['layout', '布局'],
-              ['print', '打印'],
+              ['chart', t('tabChart')],
+              ['roster', t('tabRoster')],
+              ['rules', t('tabRules')],
+              ['layout', t('tabLayout')],
+              ['print', t('tabPrint')],
             ] as Array<[PageTab, string]>
           ).map(([tab, label]) => (
             <button
@@ -815,6 +822,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <LanguageSwitch />
       </header>
 
       {showOnboarding ? null : (
@@ -840,11 +848,11 @@ export default function App() {
         <section className={`conflict-bar no-print ${conflicts.length ? 'bad' : ''}`} data-testid="conflict-bar">
           <div className="conflict-head">
             <button className="linkish" type="button" data-testid="conflict-count" onClick={() => setConflictsOpen((value) => !value)}>
-              {conflicts.length ? `${conflicts.length} 条冲突` : '全部条件已满足 (0 冲突)'}
+              {conflicts.length ? t('conflictsCount', { n: conflicts.length }) : t('conflictsNone')}
             </button>
             {conflicts.length > 0 ? (
               <button className="btn nudge-btn" type="button" data-testid="nudge" onClick={runNudge}>
-                微调
+                {t('nudge')}
               </button>
             ) : null}
           </div>
@@ -875,63 +883,63 @@ export default function App() {
                     className="btn primary"
                     type="button"
                     data-testid="reshuffle-unlocked"
-                    aria-label={project.lockedSeatIds.length ? `随机重排，保留已锁 ${project.lockedSeatIds.length} 座` : '随机排座'}
-                    title={project.lockedSeatIds.length ? `随机重排，保留已锁 ${project.lockedSeatIds.length} 座` : '随机排座'}
+                    aria-label={project.lockedSeatIds.length ? t('reshuffleKeepLocked', { n: project.lockedSeatIds.length }) : t('randomSeat')}
+                    title={project.lockedSeatIds.length ? t('reshuffleKeepLocked', { n: project.lockedSeatIds.length }) : t('randomSeat')}
                     onClick={() => generate(true)}
                   >
                     <span className="chart-action-full">
-                      {project.lockedSeatIds.length ? `随机重排（锁 ${project.lockedSeatIds.length}）` : '随机排座'}
+                      {project.lockedSeatIds.length ? t('reshuffleShort', { n: project.lockedSeatIds.length }) : t('randomSeat')}
                     </span>
                     <span className="chart-action-short">
-                      {project.lockedSeatIds.length ? `随机·${project.lockedSeatIds.length}` : '随机'}
+                      {project.lockedSeatIds.length ? t('randomShortLocked', { n: project.lockedSeatIds.length }) : t('randomShort')}
                     </span>
                   </button>
                   <button className="btn" type="button" data-testid="undo-seat" onClick={undo} disabled={past.length === 0}>
-                    撤销
+                    {t('undo')}
                   </button>
                   <button className="btn" type="button" data-testid="redo-seat" onClick={redo} disabled={future.length === 0}>
-                    重做
+                    {t('redo')}
                   </button>
                   <button
                     className={`btn chart-english${project.showEnglish ? ' active' : ''}`}
                     type="button"
                     data-testid="toggle-english"
                     aria-pressed={project.showEnglish}
-                    aria-label={project.showEnglish ? '隐藏英文名' : '显示英文名'}
-                    title={project.showEnglish ? '隐藏英文名' : '显示英文名'}
-                    onClick={() => updateProject({ ...project, showEnglish: !project.showEnglish }, project.showEnglish ? '已隐藏英文名' : '已显示英文名')}
+                    aria-label={project.showEnglish ? t('hideEnglish') : t('showEnglish')}
+                    title={project.showEnglish ? t('hideEnglish') : t('showEnglish')}
+                    onClick={() => updateProject({ ...project, showEnglish: !project.showEnglish }, project.showEnglish ? t('englishHidden') : t('englishShown'))}
                   >
-                    <span className="chart-action-full">显示英文名</span>
-                    <span className="chart-action-short">英文名</span>
+                    <span className="chart-action-full">{t('showEnglish')}</span>
+                    <span className="chart-action-short">{t('englishShort')}</span>
                   </button>
                 </div>
                 {project.lockedSeatIds.length > 0 ? (
                   <div className="chart-lock-row">
-                    <span className="chart-lock-count">已锁 {project.lockedSeatIds.length} 座</span>
-                    <button className="btn" type="button" data-testid="unlock-all" onClick={() => updateProject(unlockAllSeats(project), '已全部解锁')}>
-                      全部解锁
+                    <span className="chart-lock-count">{t('lockedCount', { n: project.lockedSeatIds.length })}</span>
+                    <button className="btn" type="button" data-testid="unlock-all" onClick={() => updateProject(unlockAllSeats(project), t('allUnlocked'))}>
+                      {t('unlockAll')}
                     </button>
                   </div>
                 ) : (
-                  <span className="help">点座位右上角的锁头即可固定该同学的排和列，拖动或互换后锁头会跟着走。</span>
+                  <span className="help">{t('lockHelp')}</span>
                 )}
               </div>
               <div className="shift-bar" data-testid="shift-bar">
                 <span className="shift-label">
-                  <span className="shift-label-full">整体平移</span>
-                  <span className="shift-label-short">平移</span>
+                  <span className="shift-label-full">{t('shiftAll')}</span>
+                  <span className="shift-label-short">{t('shiftShort')}</span>
                 </span>
-                <button className="btn" type="button" data-testid="shift-left" aria-label="左移一列" title="左移一列" onClick={() => shiftChart('left', '已左移一列')}>
-                  ←左
+                <button className="btn" type="button" data-testid="shift-left" aria-label={t('shiftLeft')} title={t('shiftLeft')} onClick={() => shiftChart('left', t('shiftedLeft'))}>
+                  {t('shiftLeftShort')}
                 </button>
-                <button className="btn" type="button" data-testid="shift-right" aria-label="右移一列" title="右移一列" onClick={() => shiftChart('right', '已右移一列')}>
-                  →右
+                <button className="btn" type="button" data-testid="shift-right" aria-label={t('shiftRight')} title={t('shiftRight')} onClick={() => shiftChart('right', t('shiftedRight'))}>
+                  {t('shiftRightShort')}
                 </button>
-                <button className="btn" type="button" data-testid="shift-forward" aria-label="前移一排" title="前移一排" onClick={() => shiftChart('forward', '已前移一排')}>
-                  ↑前
+                <button className="btn" type="button" data-testid="shift-forward" aria-label={t('shiftForward')} title={t('shiftForward')} onClick={() => shiftChart('forward', t('shiftedForward'))}>
+                  {t('shiftForwardShort')}
                 </button>
-                <button className="btn" type="button" data-testid="shift-back" aria-label="后移一排" title="后移一排" onClick={() => shiftChart('back', '已后移一排')}>
-                  ↓后
+                <button className="btn" type="button" data-testid="shift-back" aria-label={t('shiftBack')} title={t('shiftBack')} onClick={() => shiftChart('back', t('shiftedBack'))}>
+                  {t('shiftBackShort')}
                 </button>
               </div>
               <HoldingBench
@@ -954,27 +962,27 @@ export default function App() {
                   const studentId = from.kind === 'seat' ? project.assignment[from.id] : from.id
                   if (studentId) moveToBench(studentId)
                 }}
-                onFillEmpty={() => updateProject(fillEmptySeatsFromBench(project), '已把暂存区同学放回空位')}
+                onFillEmpty={() => updateProject(fillEmptySeatsFromBench(project), t('benchFilled'))}
               />
             </>
           ) : (
             <div className="action-row" style={{ marginBottom: 10 }}>
               <DimensionField
-                label="排数"
+                label={t('rowsLabel')}
                 value={project.layout.rows}
                 testId="layout-rows"
                 onCommit={(rows) => updateProject(changeDimensions(project, rows, project.layout.cols))}
               />
               <DimensionField
-                label="列数"
+                label={t('colsLabel')}
                 value={project.layout.cols}
                 testId="layout-cols"
                 onCommit={(cols) => updateProject(changeDimensions(project, project.layout.rows, cols))}
               />
               <button className="btn primary" type="button" data-testid="generate-from-layout" onClick={generateAndShowChart}>
-                生成座位表 →
+                {t('generateChart')}
               </button>
-              <p className="help">点格子左下角的 × 可禁止排座；再点禁用格子可恢复。点击列与列之间的分隔可开关走道。</p>
+              <p className="help">{t('layoutHelp')}</p>
             </div>
           )}
           <SeatingGrid
@@ -987,10 +995,10 @@ export default function App() {
             onSeatClick={handleSeatClick}
             onAisleToggle={(afterCol) => updateProject(toggleAisle(project, afterCol))}
             onSeatDrop={handleDrop}
-            onToggleLock={(seat) => updateProject(toggleLock(project, seat), project.lockedSeatIds.includes(seat) ? '已取消固定' : '已固定座位')}
+            onToggleLock={(seat) => updateProject(toggleLock(project, seat), project.lockedSeatIds.includes(seat) ? t('seatUnlocked') : t('seatLocked'))}
             onToggleDisabled={(row, col) => {
               const enabled = isSeatEnabled(project.layout, row, col)
-              updateProject(toggleSeatEnabled(project, row, col), enabled ? '已禁止该座位排座' : '已恢复该座位')
+              updateProject(toggleSeatEnabled(project, row, col), enabled ? t('seatDisabled') : t('seatRestored'))
               setSelectedSeat(null)
               setSelectedStudent(null)
             }}
@@ -1010,18 +1018,18 @@ export default function App() {
               onMoveToBench={() => moveToBench(selected.id)}
               onUnlock={() => {
                 const seat = findStudentSeat(project, selected.id)
-                if (seat) updateProject(unlockSeat(project, seat), '已取消固定')
+                if (seat) updateProject(unlockSeat(project, seat), t('seatUnlocked'))
               }}
               onUpsertRule={(rule, message) => updateProject(upsertRule(project, rule), message)}
-              onRemoveRule={(ruleId) => updateProject(removeRule(project, ruleId), '已删除条件')}
+              onRemoveRule={(ruleId) => updateProject(removeRule(project, ruleId), t('ruleDeleted'))}
             />
           ) : pageTab === 'chart' ? (
-            <p className="help">点选一名同学后再点另一座位即可互换。再点一次同一名同学可取消选中。也可把同学拖到暂存区，或点座位右上角锁头固定该同学的排和列。</p>
+            <p className="help">{t('chartHelp')}</p>
           ) : null}
           {pageTab === 'chart' ? (
             <div className="history-list" style={{ marginTop: 12 }} data-testid="class-saves">
               <div className="saves-head">
-                <strong>存档</strong>
+                <strong>{t('snapshots')}</strong>
                 <span className="muted">{project.className}</span>
               </div>
               <div className="action-row">
@@ -1029,17 +1037,17 @@ export default function App() {
                   className="search"
                   value={saveLabel}
                   onChange={(event) => setSaveLabel(event.target.value)}
-                  placeholder="存档名称（可选）"
+                  placeholder={t('snapshotNamePlaceholder')}
                   data-testid="save-label"
-                  aria-label="存档名称"
+                  aria-label={t('snapshotName')}
                 />
                 <button className="btn" type="button" data-testid="save-snapshot" onClick={saveSnapshot}>
-                  保存当前存档
+                  {t('saveSnapshot')}
                 </button>
               </div>
               {project.snapshots.length === 0 ? (
                 <p className="help" data-testid="no-class-saves">
-                  本班暂无存档
+                  {t('noSnapshots')}
                 </p>
               ) : null}
               {project.snapshots.map((snapshot) => (
@@ -1047,10 +1055,10 @@ export default function App() {
                   <div className="snapshot-main">
                     <input
                       value={snapshot.name}
-                      aria-label="重命名存档"
+                      aria-label={t('renameSnapshot')}
                       onChange={(event) => updateProject(renameClassSnapshot(project, snapshot.id, event.target.value))}
                     />
-                    <div className="muted">{new Date(snapshot.createdAt).toLocaleString('zh-CN')}</div>
+                    <div className="muted">{new Date(snapshot.createdAt).toLocaleString(localeTag())}</div>
                   </div>
                   <div className="snapshot-actions">
                     <button
@@ -1059,7 +1067,7 @@ export default function App() {
                       data-testid={`overwrite-${snapshot.id}`}
                       onClick={() => setSnapshotPrompt({ action: 'overwrite', id: snapshot.id, name: snapshot.name })}
                     >
-                      覆盖
+                      {t('overwrite')}
                     </button>
                     <button
                       className="btn"
@@ -1067,7 +1075,7 @@ export default function App() {
                       data-testid={`restore-${snapshot.id}`}
                       onClick={() => setSnapshotPrompt({ action: 'restore', id: snapshot.id, name: snapshot.name })}
                     >
-                      恢复
+                      {t('restore')}
                     </button>
                     <button
                       className="btn"
@@ -1075,7 +1083,7 @@ export default function App() {
                       data-testid={`delete-${snapshot.id}`}
                       onClick={() => setSnapshotPrompt({ action: 'delete', id: snapshot.id, name: snapshot.name })}
                     >
-                      删除
+                      {t('delete')}
                     </button>
                   </div>
                 </div>
@@ -1091,7 +1099,7 @@ export default function App() {
           <div className={`side-block ${pageTab === 'roster' ? '' : 'page-hidden'}`}>
             <section className="panel">
               <div className="roster-feedback-head">
-                <h2>班级与名单</h2>
+                <h2>{t('rosterTitle')}</h2>
                 <a
                 className="feedback-button no-print"
                 data-testid="feedback-open"
@@ -1100,7 +1108,7 @@ export default function App() {
                 rel="noopener noreferrer"
                 onClick={() => track('feedback-open')}
               >
-                意见反馈
+                {t('feedback')}
               </a>
               </div>
               {showRestoreSample ? (
@@ -1113,34 +1121,34 @@ export default function App() {
                       if (canRestoreSample(storeRef.current)) setRestoreSampleOpen(true)
                     }}
                   >
-                    恢复示例班级
+                    {t('restoreSample')}
                   </button>
                 </div>
               ) : null}
               <div className="meta-grid">
                 <label className="field">
-                  班级名称
+                  {t('classNameLabel')}
                   <input value={project.className} onChange={(event) => updateProject({ ...project, className: event.target.value })} />
                 </label>
                 <label className="field">
-                  正班长
+                  {t('monitorLabel')}
                   <input value={project.monitor} onChange={(event) => updateProject({ ...project, monitor: event.target.value })} />
                 </label>
                 <label className="field">
-                  副班长
+                  {t('viceMonitorLabel')}
                   <input value={project.viceMonitor} onChange={(event) => updateProject({ ...project, viceMonitor: event.target.value })} />
                 </label>
               </div>
               <label className="field" style={{ marginTop: 8 }}>
-                粘贴名单（座号 / 中文名 / 英文名）
-                <textarea value={rosterPaste} onChange={(event) => setRosterPaste(event.target.value)} placeholder="可直接从 Excel 或表格粘贴" />
+                {t('pasteRosterLabel')}
+                <textarea value={rosterPaste} onChange={(event) => setRosterPaste(event.target.value)} placeholder={t('pasteRosterPlaceholder')} />
               </label>
               <div className="action-row">
                 <button className="btn" type="button" onClick={() => importRosterRows(rosterPaste)}>
-                  导入粘贴内容
+                  {t('importPasted')}
                 </button>
                 <label className="btn">
-                  上传 csv / xlsx
+                  {t('uploadRoster')}
                   <input
                     type="file"
                     accept=".csv,.txt,.xlsx"
@@ -1154,17 +1162,17 @@ export default function App() {
                 </label>
               </div>
               <div className="action-row" style={{ margin: '8px 0' }}>
-                <input className="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索学生" />
+                <input className="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('searchStudents')} />
                 <button
                   className="btn"
                   type="button"
                   onClick={() => {
                     const nextNumber = String(project.students.length + 1).padStart(2, '0')
-                    const student: Student = { id: createId('stu'), seatNumber: nextNumber, chineseName: '新同学', englishName: '' }
+                    const student: Student = { id: createId('stu'), seatNumber: nextNumber, chineseName: t('newStudentName'), englishName: '' }
                     updateProject(updateStudents(project, [...project.students, student]))
                   }}
                 >
-                  添加学生
+                  {t('addStudent')}
                 </button>
               </div>
               <div className="student-list">
@@ -1219,13 +1227,13 @@ export default function App() {
                       type="button"
                       onClick={() => updateProject(updateStudents(project, project.students.filter((item) => item.id !== student.id)))}
                     >
-                      删除
+                      {t('delete')}
                     </button>
                   </div>
                 ))}
               </div>
               {unassignedStudents(project).length > 0 ? (
-                <p className="help">未入座：{unassignedStudents(project).map((student) => student.chineseName).join('、')}</p>
+                <p className="help">{t('unseatedList', { names: unassignedStudents(project).map((student) => student.chineseName).join(t('listSep')) })}</p>
               ) : null}
             </section>
           </div>
@@ -1244,30 +1252,30 @@ export default function App() {
               onToggleAvoidDeskMate={(value) => updateProject({ ...project, avoidPreviousDeskMate: value })}
               onToggleAvoidSeat={(value) => updateProject({ ...project, avoidPreviousSeat: value })}
               onSaveRule={(rule, message) => updateProject(upsertRule(project, rule), message)}
-              onUnlockSeat={(seatId) => updateProject(unlockSeat(project, seatId), '已取消固定')}
-              onRemoveRule={(ruleId) => updateProject(removeRule(project, ruleId), '已删除条件')}
+              onUnlockSeat={(seatId) => updateProject(unlockSeat(project, seatId), t('seatUnlocked'))}
+              onRemoveRule={(ruleId) => updateProject(removeRule(project, ruleId), t('ruleDeleted'))}
               onInvalid={setToast}
             />
           </div>
 
           <div className={`side-block ${pageTab === 'print' ? '' : 'page-hidden'}`}>
             <section className="panel print-panel">
-              <h2>打印与导出</h2>
+              <h2>{t('printTitle')}</h2>
               <div className="action-row" style={{ marginBottom: 10 }}>
                 <button className="btn primary" type="button" data-testid="export-pdf" onClick={() => void exportPdf()}>
-                  导出 PDF
+                  {t('exportPdf')}
                 </button>
                 <button className="btn" type="button" data-testid="print-chart" onClick={() => {
                   track('export-print')
                   window.print()
                 }}>
-                  打印
+                  {t('print')}
                 </button>
                 <button className="btn" type="button" onClick={() => void exportPng()}>
-                  导出高清图片
+                  {t('exportPng')}
                 </button>
                 <button className="btn" type="button" onClick={exportCsv}>
-                  导出 CSV
+                  {t('exportCsv')}
                 </button>
               </div>
               <PrintDesigner
@@ -1292,7 +1300,7 @@ export default function App() {
                   }}
                 />
               </div>
-              <p className="help">未登录时，你的学生名单和座位表数据只在本机。登录 Google Drive 后，存档会同步到你自己的云端硬盘。网站使用 GoatCounter 统计匿名访问和功能使用次数，不发送学生或座位表数据。示例名单全部为虚构数据。</p>
+              <p className="help">{t('printNote')}</p>
             </section>
           </div>
         </aside>
@@ -1309,7 +1317,7 @@ export default function App() {
             <p>{snapshotCopy?.body}</p>
             <div className="confirm-actions">
               <button className="btn" type="button" data-testid="snapshot-confirm-no" onClick={() => setSnapshotPrompt(null)}>
-                取消
+                {t('cancel')}
               </button>
               <button
                 className={`btn ${snapshotCopy?.danger ? 'danger' : 'primary'}`}
@@ -1339,7 +1347,7 @@ export default function App() {
             </label>
             <div className="confirm-actions">
               <button className="btn" type="button" data-testid="delete-class-cancel" onClick={closeDeleteClass}>
-                取消
+                {t('cancel')}
               </button>
               <button className="btn danger" type="button" data-testid="delete-class-confirm-yes" disabled={!deleteClassArmed} onClick={confirmDeleteClass}>
                 {deleteClassCopy.confirm}
@@ -1351,14 +1359,14 @@ export default function App() {
       {restoreSampleOpen && showRestoreSample ? (
         <div className="overlay no-print" data-testid="restore-sample-confirm" onClick={() => setRestoreSampleOpen(false)}>
           <div className="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="restore-sample-title" aria-describedby="restore-sample-body" onClick={(event) => event.stopPropagation()}>
-            <h2 id="restore-sample-title">恢复示例班级</h2>
-            <p id="restore-sample-body">将用示例班级替换当前的全部班级。确定恢复吗？</p>
+            <h2 id="restore-sample-title">{t('restoreSampleTitle')}</h2>
+            <p id="restore-sample-body">{t('restoreSampleBody')}</p>
             <div className="confirm-actions restore-sample-actions">
               <button className="btn" type="button" data-testid="restore-sample-cancel" autoFocus onClick={() => setRestoreSampleOpen(false)}>
-                取消
+                {t('cancel')}
               </button>
               <button className="btn danger" type="button" data-testid="restore-sample-confirm-yes" onClick={confirmRestoreSample}>
-                确认恢复
+                {t('confirmRestore')}
               </button>
             </div>
           </div>

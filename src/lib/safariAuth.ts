@@ -1,4 +1,5 @@
 import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from './driveConfig'
+import { t } from '../i18n'
 
 export const OAUTH_REDIRECT_URI = 'https://kyleteh.github.io/seating-chart/'
 export const OAUTH_STATE_KEY = 'classroom-seating-chart-oauth-state'
@@ -185,8 +186,8 @@ export function clearDriveToken(): void {
 }
 
 export function redirectReturnMessage(result: RedirectReturn): string | null {
-  if (result.kind === 'denied') return '你取消了 Google 登录或没有授权。本机数据仍然保留，可以再次点击连接 Google Drive。'
-  if (result.kind === 'state_mismatch') return 'Google 登录返回的信息无法验证，可能已过期或不是从本页发起的。本机数据仍然保留，请重新点击连接 Google Drive。'
-  if (result.kind === 'error') return 'Google 登录没有完成。本机数据仍然保留，请重新点击连接 Google Drive。'
+  if (result.kind === 'denied') return t('authDenied')
+  if (result.kind === 'state_mismatch') return t('authStateMismatch')
+  if (result.kind === 'error') return t('authIncomplete')
   return null
 }

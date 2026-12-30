@@ -2,6 +2,7 @@ import { columnGroups, displayRows, isSeatEnabled, seatId } from '../lib/geometr
 import { EnglishName } from './EnglishName'
 import { conflictsForSeat, studentsWithRules } from '../lib/conflicts'
 import type { ClassProject, Conflict, Student } from '../lib/types'
+import { t } from '../i18n'
 
 interface Props {
   project: ClassProject
@@ -38,7 +39,7 @@ export function SeatingGrid({
   const ruled = studentsWithRules(project.rules)
   const rows = displayRows(project.layout)
   const groups = columnGroups(project.layout)
-  const podium = <div className="podium">教师用桌</div>
+  const podium = <div className="podium">{t('podium')}</div>
 
   return (
     <>
@@ -49,16 +50,16 @@ export function SeatingGrid({
             <div className="row-label" />
             {Array.from({ length: project.layout.cols }, (_, i) => i + 1).map((col) => (
               <div key={col} style={{ display: 'flex' }}>
-                <div className="col-label">第{col}列</div>
+                <div className="col-label">{t('colLabel', { col })}</div>
                 {col < project.layout.cols ? (
                   <button
                     type="button"
                     className={`aisle-toggle ${project.layout.aislesAfterCol[col - 1] ? 'on' : ''}`}
                     data-testid={`aisle-${col}`}
-                    title={project.layout.aislesAfterCol[col - 1] ? '点击取消走道' : '点击添加走道'}
+                    title={project.layout.aislesAfterCol[col - 1] ? t('aisleRemove') : t('aisleAdd')}
                     onClick={() => onAisleToggle(col)}
                   >
-                    {project.layout.aislesAfterCol[col - 1] ? '走道' : '·'}
+                    {project.layout.aislesAfterCol[col - 1] ? t('aisle') : '·'}
                   </button>
                 ) : null}
               </div>
@@ -66,7 +67,7 @@ export function SeatingGrid({
           </div>
           {rows.map((row) => (
             <div className="seat-row" key={row}>
-              <div className="row-label">第{row}排</div>
+              <div className="row-label">{t('rowLabel', { row })}</div>
               {groups.map((group, groupIndex) => (
                 <div key={`${row}-${group.join('-')}`} style={{ display: 'flex' }}>
                   <div className="desk-group">
@@ -132,7 +133,7 @@ export function SeatingGrid({
                               type="button"
                               className={`seat-lock ${locked ? 'on' : ''}`}
                               data-testid={`lock-${id}`}
-                              aria-label={locked ? '取消固定' : '固定座位'}
+                              aria-label={locked ? t('unlockSeat') : t('lockSeat')}
                               draggable={false}
                               onPointerDown={(event) => {
                                 event.stopPropagation()
@@ -157,7 +158,7 @@ export function SeatingGrid({
                             type="button"
                             className={`seat-block ${enabled ? '' : 'restore'}`}
                             data-testid={`block-${id}`}
-                            aria-label={enabled ? '禁止排座' : '恢复座位'}
+                            aria-label={enabled ? t('disableSeat') : t('enableSeat')}
                             draggable={false}
                             onPointerDown={(event) => {
                               event.stopPropagation()
@@ -178,7 +179,7 @@ export function SeatingGrid({
                             {enabled ? '×' : '＋'}
                           </button>
                           {!enabled ? (
-                            <span>禁止</span>
+                            <span>{t('disabledSeat')}</span>
                           ) : student ? (
                             <>
                               <span className="num">{student.seatNumber}</span>
@@ -186,13 +187,13 @@ export function SeatingGrid({
                               {showEnglish ? <EnglishName name={student.englishName} className="en" fontSizePx={10} minFontSizePx={8} /> : null}
                             </>
                           ) : (
-                            <span className="muted">空座</span>
+                            <span className="muted">{t('emptySeat')}</span>
                           )}
                         </div>
                       )
                     })}
                   </div>
-                  {groupIndex < groups.length - 1 ? <div className="aisle-gap on">走道</div> : null}
+                  {groupIndex < groups.length - 1 ? <div className="aisle-gap on">{t('aisle')}</div> : null}
                 </div>
               ))}
             </div>

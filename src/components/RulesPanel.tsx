@@ -13,6 +13,7 @@ import type {
   RuleType,
   Student,
 } from '../lib/types'
+import { t } from '../i18n'
 
 interface Props {
   project: ClassProject
@@ -67,9 +68,9 @@ function isPairType(type: RuleType): boolean {
 }
 
 function ruleSummary(rule: Rule, names: Map<string, Student>): string {
-  const people = rule.studentIds.map((id) => displayName(names.get(id))).join('、')
-  if (rule.type === 'prefer_row') return `${people} · ${(rule.rows ?? []).map((row) => `第${row}排`).join('、')}`
-  if (rule.type === 'prefer_col') return `${people} · ${(rule.cols ?? []).map((col) => `第${col}列`).join('、')}`
+  const people = rule.studentIds.map((id) => displayName(names.get(id))).join(t('listSep'))
+  if (rule.type === 'prefer_row') return `${people} · ${(rule.rows ?? []).map((row) => t('rowLabel', { row })).join(t('listSep'))}`
+  if (rule.type === 'prefer_col') return `${people} · ${(rule.cols ?? []).map((col) => t('colLabel', { col })).join(t('listSep'))}`
   return people
 }
 
@@ -133,19 +134,19 @@ export function RulesPanel({
 
   const saveForm = (type: RuleType, ruleId?: string) => {
     if (draft.studentIds.length === 0) {
-      onInvalid('请先选择学生')
+      onInvalid(t('pickStudentFirst'))
       return
     }
     if (isPairType(type) && draft.studentIds.length < 2) {
-      onInvalid('请至少选择两位同学')
+      onInvalid(t('pickTwoStudents'))
       return
     }
     if (type === 'prefer_row' && draft.rows.length === 0) {
-      onInvalid('请至少选择一排')
+      onInvalid(t('pickOneRow'))
       return
     }
     if (type === 'prefer_col' && draft.cols.length === 0) {
-      onInvalid('请至少选择一列')
+      onInvalid(t('pickOneCol'))
       return
     }
     onSaveRule(
@@ -159,7 +160,7 @@ export function RulesPanel({
         rows: draft.rows,
         cols: draft.cols,
       },
-      ruleId ? '已调整条件' : '已添加条件',
+      ruleId ? t('ruleUpdated') : t('ruleAdded'),
     )
     cancelForm()
   }
@@ -168,7 +169,7 @@ export function RulesPanel({
     <div className="rule-form" data-testid={ruleId ? `rule-edit-${ruleId}` : `rule-add-${type}`}>
       {type === 'must_adjacent' ? (
         <label className="field">
-          相邻范围
+          {t('adjacentScope')}
           <select
             value={draft.adjacentScope}
             onChange={(event) => setDraft((current) => ({ ...current, adjacentScope: event.target.value as AdjacentScope }))}
@@ -182,7 +183,7 @@ export function RulesPanel({
       {type === 'must_not_adjacent' ? (
         <>
           <label className="field">
-            不相邻范围
+            {t('notAdjacentScope')}
             <select
               value={draft.notAdjacentScope}
               onChange={(event) =>
@@ -201,7 +202,7 @@ export function RulesPanel({
               checked={draft.includeDiagonal}
               onChange={(event) => setDraft((current) => ({ ...current, includeDiagonal: event.target.checked }))}
             />
-            含斜对角
+            {t('includeDiagonal')}
           </label>
         </>
       ) : null}
@@ -213,7 +214,7 @@ export function RulesPanel({
               className="chip"
               onClick={() => setDraft((current) => ({ ...current, rows: [1, 2].filter((row) => row <= project.layout.rows) }))}
             >
-              前排
+              {t('frontRows')}
             </button>
             <button
               type="button"
@@ -225,7 +226,7 @@ export function RulesPanel({
                 }))
               }
             >
-              后排
+              {t('backRows')}
             </button>
           </div>
           <div className="chip-row">
@@ -241,7 +242,7 @@ export function RulesPanel({
                   }))
                 }
               >
-                第{row}排
+                {t('rowLabel', { row })}
               </button>
             ))}
           </div>
@@ -261,12 +262,12 @@ export function RulesPanel({
                 }))
               }
             >
-              第{col}列
+              {t('colLabel', { col })}
             </button>
           ))}
         </div>
       ) : null}
-      <input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索并点选学生" />
+      <input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchPickStudent')} />
       <div className="chip-row rule-student-picks">
         {students.map((student) => (
           <button
@@ -290,10 +291,10 @@ export function RulesPanel({
       </div>
       <div className="action-row">
         <button className="btn primary" type="button" data-testid="save-rule-form" onClick={() => saveForm(type, ruleId)}>
-          保存
+          {t('save')}
         </button>
         <button className="btn" type="button" onClick={cancelForm}>
-          取消
+          {t('cancel')}
         </button>
       </div>
     </div>
@@ -302,16 +303,16 @@ export function RulesPanel({
   return (
     <section className="panel rules-panel" data-testid="rules-panel">
       <div className="rules-panel-head">
-        <h2>排座条件</h2>
+        <h2>{t('rulesTitle')}</h2>
         <div className="action-row">
           <button className="btn" type="button" onClick={onUndo} disabled={!canUndo}>
-            撤销
+            {t('undo')}
           </button>
           <button className="btn" type="button" onClick={onRedo} disabled={!canRedo}>
-            重做
+            {t('redo')}
           </button>
           <button className="btn" type="button" data-testid="generate-from-rules" onClick={onGenerate}>
-            生成座位表 →
+            {t('generateChart')}
           </button>
         </div>
       </div>
@@ -320,15 +321,15 @@ export function RulesPanel({
         <section className="rule-group" data-testid="rule-group-fixed_seat">
           <div className="rule-group-head">
             <button type="button" className="rule-group-toggle" onClick={() => setLocksOpen((open) => !open)} aria-expanded={locksOpen}>
-              <strong>固定座位（锁头）</strong>
-              <span className="rule-count">{locks.length} 条</span>
+              <strong>{t('fixedSeatsLocks')}</strong>
+              <span className="rule-count">{t('ruleCount', { n: locks.length })}</span>
             </button>
           </div>
           {locksOpen ? (
             <div className="rule-group-body">
               {locks.length === 0 ? (
                 <p className="help" data-testid="rule-empty-fixed_seat">
-                  暂无。在座位表点锁头即可固定该同学的排和列。
+                  {t('noLocks')}
                 </p>
               ) : (
                 locks.map((item) => {
@@ -337,12 +338,12 @@ export function RulesPanel({
                   return (
                     <div className="rule-item rule-group-item" key={item.seatId} data-testid={`lock-rule-${item.studentId}`}>
                       <div className="rule-group-item-main">
-                        <span className="status-badge ok">满足</span>
+                        <span className="status-badge ok">{t('satisfied')}</span>
                         <div>
-                          <strong>固定座位</strong>
+                          <strong>{t('typeFixedSeat')}</strong>
                           <div className="muted">
                             {displayName(student)}
-                            {pos ? ` · 第${pos.row}排第${pos.col}列` : ''}
+                            {pos ? ` · ${t('rowColLabel', { row: pos.row, col: pos.col })}` : ''}
                           </div>
                         </div>
                       </div>
@@ -353,7 +354,7 @@ export function RulesPanel({
                           data-testid={`unlock-rule-${item.studentId}`}
                           onClick={() => onUnlockSeat(item.seatId)}
                         >
-                          解锁 / 删除
+                          {t('unlockDelete')}
                         </button>
                       </div>
                     </div>
@@ -371,9 +372,9 @@ export function RulesPanel({
             <section className="rule-group" key={category.type} data-testid={`rule-group-${category.type}`}>
               <div className="rule-group-head">
                 <button type="button" className="rule-group-toggle" onClick={() => toggleOpen(category.type)} aria-expanded={open}>
-                  <strong>{category.title}</strong>
-                  <span className="rule-count">{rules.length} 条</span>
-                  {conflictCount > 0 ? <span className="rule-conflict-count">{conflictCount} 冲突</span> : null}
+                  <strong>{t(category.title)}</strong>
+                  <span className="rule-count">{t('ruleCount', { n: rules.length })}</span>
+                  {conflictCount > 0 ? <span className="rule-conflict-count">{t('conflictCountShort', { n: conflictCount })}</span> : null}
                 </button>
                 <button
                   type="button"
@@ -381,7 +382,7 @@ export function RulesPanel({
                   data-testid={`add-rule-${category.type}`}
                   onClick={() => startAdd(category.type)}
                 >
-                  + 添加
+                  {t('addShort')}
                 </button>
               </div>
               {open ? (
@@ -389,7 +390,7 @@ export function RulesPanel({
                   {addingType === category.type ? form(category.type) : null}
                   {rules.length === 0 && addingType !== category.type ? (
                     <p className="help" data-testid={`rule-empty-${category.type}`}>
-                      暂无
+                      {t('noneYet')}
                     </p>
                   ) : null}
                   {rules.map((rule) => {
@@ -397,7 +398,7 @@ export function RulesPanel({
                     return (
                       <div className="rule-item rule-group-item" key={rule.id} data-testid={`rule-item-${rule.id}`}>
                         <div className="rule-group-item-main">
-                          <span className={`status-badge ${ok ? 'ok' : 'bad'}`}>{ok ? '满足' : '冲突'}</span>
+                          <span className={`status-badge ${ok ? 'ok' : 'bad'}`}>{ok ? t('satisfied') : t('conflictBadge')}</span>
                           <div>
                             <strong>{ruleTitle(rule)}</strong>
                             <div className="muted">{ruleSummary(rule, names)}</div>
@@ -405,7 +406,7 @@ export function RulesPanel({
                         </div>
                         <div className="action-row">
                           <button className="btn" type="button" data-testid={`edit-rule-${rule.id}`} onClick={() => startEdit(rule)}>
-                            调整
+                            {t('adjust')}
                           </button>
                           <button
                             className="btn"
@@ -416,7 +417,7 @@ export function RulesPanel({
                               if (editingId === rule.id) cancelForm()
                             }}
                           >
-                            删除
+                            {t('delete')}
                           </button>
                         </div>
                         {editingId === rule.id ? form(rule.type, rule.id) : null}
@@ -436,11 +437,11 @@ export function RulesPanel({
           checked={project.avoidPreviousDeskMate}
           onChange={(event) => onToggleAvoidDeskMate(event.target.checked)}
         />
-        尽量避开上次同桌
+        {t('avoidPreviousDeskMate')}
       </label>
       <label className="btn">
         <input type="checkbox" checked={project.avoidPreviousSeat} onChange={(event) => onToggleAvoidSeat(event.target.checked)} />
-        尽量避开上次座位
+        {t('avoidPreviousSeat')}
       </label>
     </section>
   )

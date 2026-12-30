@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>使用条款 | 班级座位表编排器</title>
+<title data-zh="使用条款 | 班级座位表编排器" data-en="Terms of Use | Classroom Seating Chart Editor">使用条款 | 班级座位表编排器</title>
 <link rel="icon" type="image/svg+xml" href="/seating-chart/favicon.svg">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#24332c;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif;line-height:1.75}
@@ -13,12 +13,51 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 .meta{color:#526157;font-size:.92rem}nav,footer{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0}hr{border:0;border-top:1px solid #dce3dc;margin:36px 0}
 @media(max-width:600px){main{padding:12px}article{padding:20px 16px}h1{font-size:1.5rem}}
 </style>
+<style>
+.lang-pick{margin-left:auto;display:inline-flex;border:1px solid #dce3dc;border-radius:10px;overflow:hidden;background:#fff}
+.lang-pick button{min-width:44px;min-height:44px;border:0;background:transparent;font:inherit;cursor:pointer;color:#526157}
+.lang-pick button+button{border-left:1px solid #dce3dc}
+.lang-pick button[aria-pressed=true]{background:#e5f3ef;color:#0f5138;font-weight:700}
+html[data-lang=en] [data-l=zh],html[data-lang=zh] [data-l=en]{display:none}
+</style>
+<script>
+(function(){
+  var KEY='classroom-seating-chart-lang';
+  function saved(){try{var v=localStorage.getItem(KEY);return v==='zh'||v==='en'?v:null}catch(e){return null}}
+  function detect(){
+    var q=new URLSearchParams(location.search).get('lang');
+    if(q==='zh'||q==='en')return q;
+    var s=saved(); if(s)return s;
+    var l=(navigator.languages&&navigator.languages[0])||navigator.language||'';
+    return /^zh\b/i.test(l)?'zh':'en';
+  }
+  function apply(lang){
+    document.documentElement.setAttribute('data-lang',lang);
+    document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+    var t=document.querySelector('title');
+    if(t&&t.dataset.en)t.textContent=lang==='en'?t.dataset.en:t.dataset.zh;
+    document.querySelectorAll('.lang-pick button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===lang))});
+    document.querySelectorAll('a[data-keep-lang]').forEach(function(a){a.href=a.getAttribute('data-keep-lang')+'?lang='+lang});
+  }
+  apply(detect());
+  document.addEventListener('DOMContentLoaded',function(){
+    apply(detect());
+    document.querySelectorAll('.lang-pick button').forEach(function(b){b.addEventListener('click',function(){
+      try{localStorage.setItem(KEY,b.dataset.set)}catch(e){}
+      var u=new URL(location.href);u.searchParams.set('lang',b.dataset.set);history.replaceState(null,'',u);
+      apply(b.dataset.set);
+    })});
+  });
+  window.addEventListener('storage',function(e){if(e.key===KEY||e.key===null)apply(detect())});
+})();
+</script>
+
 </head>
 <body>
 <main>
-<nav><a href="/seating-chart/">← 返回班级座位表编排器</a><a href="/seating-chart/privacy.html">隐私政策</a><a href="/seating-chart/terms.html">使用条款</a></nav>
+<nav><a href="/seating-chart/" data-keep-lang="/seating-chart/"><span data-l="zh">← 返回班级座位表编排器</span><span data-l="en">← Back to Classroom Seating Chart Editor</span></a><a href="/seating-chart/privacy.html" data-keep-lang="/seating-chart/privacy.html"><span data-l="zh">隐私政策</span><span data-l="en">Privacy Policy</span></a><a href="/seating-chart/terms.html" data-keep-lang="/seating-chart/terms.html"><span data-l="zh">使用条款</span><span data-l="en">Terms of Use</span></a><span class="lang-pick" role="group" aria-label="中文 / EN"><button type="button" data-set="zh" lang="zh-CN">中文</button><button type="button" data-set="en" lang="en">EN</button></span></nav>
 <article>
-
+<div data-l="zh">
 <h1>班级座位表编排器 · 使用条款</h1>
 <p class="meta">生效日期：2026-12-29</p>
 <p>「班级座位表编排器」是一个供教师编排教室座位的浏览器工具。使用本应用即表示你同意以下条款。</p>
@@ -27,15 +66,23 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <h2>服务与备份</h2>
 <p>本应用按现状提供，不保证服务始终可用或完全没有错误。用于课堂前，请检查座位安排。建议定期导出 JSON 备份，尤其是在更换浏览器或清除浏览器数据之前。内置示例班级中的姓名均为虚构。</p>
 <h2>隐私与其他服务</h2>
-<p>数据处理方式见<a href="/seating-chart/privacy.html">隐私政策</a>。使用可选的 Google Drive 同步功能时，也须遵守 Google 的相关条款。</p>
+<p>数据处理方式见<a href="/seating-chart/privacy.html" data-keep-lang="/seating-chart/privacy.html">隐私政策</a>。使用可选的 Google Drive 同步功能时，也须遵守 Google 的相关条款。</p>
 <h2>变更与联系</h2>
 <p>条款如有更新，会发布在此页面。联系邮箱：<a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>。</p>
-<hr>
-<section lang="en">
-<h2>Terms of Use (English)</h2>
+</div>
+<div data-l="en" lang="en">
+<h1>Classroom Seating Chart Editor · Terms of Use</h1>
 <p class="meta">Effective date: 2026-12-29</p>
-<p>You retain ownership of the data you enter. You are responsible for having permission to use any student information and for safeguarding exported seating charts. The app is provided as is; check seating arrangements before use and keep backups. See the <a href="/seating-chart/privacy.html">privacy policy</a> for how data is handled. Contact: <a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>.</p>
-</section>
+<p>Classroom Seating Chart Editor is a browser tool that helps teachers arrange classroom seats. By using this app, you agree to the following terms.</p>
+<h2>Your data and responsibilities</h2>
+<p>The data you enter remains yours. You should make sure you are allowed to use the student information you enter, and keep exported or shared seating charts safe. Do not misuse this app or use it for unlawful activities.</p>
+<h2>Service and backups</h2>
+<p>This app is provided as is, with no guarantee that it will always be available or completely free of errors. Check the seating arrangement before using it in class. Exporting a JSON backup regularly is recommended, especially before changing browsers or clearing browser data. All names in the built-in sample class are fictional.</p>
+<h2>Privacy and other services</h2>
+<p>See the <a href="/seating-chart/privacy.html" data-keep-lang="/seating-chart/privacy.html">Privacy Policy</a> for how data is handled. When you use the optional Google Drive sync, Google’s applicable terms also apply.</p>
+<h2>Changes and contact</h2>
+<p>Any updates to these terms will be published on this page. Contact email: <a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>.</p>
+</div>
 
 </article>
 </main>

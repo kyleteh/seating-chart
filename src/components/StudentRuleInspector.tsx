@@ -12,6 +12,7 @@ import type {
   RuleType,
   Student,
 } from '../lib/types'
+import { getLang, t, type MessageKey } from '../i18n'
 
 interface Props {
   project: ClassProject
@@ -35,12 +36,12 @@ interface RuleDraft {
   cols: number[]
 }
 
-const RULE_TYPES: Array<[RuleType, string]> = [
-  ['must_desk_mate', '必须同桌'],
-  ['must_adjacent', '必须相邻'],
-  ['must_not_adjacent', '不得相邻'],
-  ['prefer_row', '指定排'],
-  ['prefer_col', '指定列'],
+const RULE_TYPES: Array<[RuleType, MessageKey]> = [
+  ['must_desk_mate', 'typeDeskMate'],
+  ['must_adjacent', 'typeAdjacent'],
+  ['must_not_adjacent', 'typeNotAdjacent'],
+  ['prefer_row', 'typePreferRow'],
+  ['prefer_col', 'typePreferCol'],
 ]
 
 function emptyDraft(studentSeatRow?: number, studentSeatCol?: number): RuleDraft {
@@ -118,15 +119,15 @@ export function StudentRuleInspector({
 
   const saveDraft = (ruleId?: string) => {
     if (isPairRule(draft.type) && draft.counterpartIds.length === 0) {
-      setError('请至少选择一位同学')
+      setError(t('pickOneStudent'))
       return
     }
     if (draft.type === 'prefer_row' && draft.rows.length === 0) {
-      setError('请至少选择一排')
+      setError(t('pickOneRow'))
       return
     }
     if (draft.type === 'prefer_col' && draft.cols.length === 0) {
-      setError('请至少选择一列')
+      setError(t('pickOneCol'))
       return
     }
     const next: Rule = {
@@ -139,7 +140,7 @@ export function StudentRuleInspector({
       rows: draft.rows,
       cols: draft.cols,
     }
-    onUpsertRule(next, ruleId ? '已调整条件' : '已添加条件')
+    onUpsertRule(next, ruleId ? t('ruleUpdated') : t('ruleAdded'))
     cancelEditor()
   }
 
@@ -153,13 +154,13 @@ export function StudentRuleInspector({
             className={`chip ${draft.type === type ? 'active' : ''}`}
             onClick={() => setDraft((current) => ({ ...current, type }))}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
       {draft.type === 'must_adjacent' ? (
         <label className="field">
-          相邻范围
+          {t('adjacentScope')}
           <select
             value={draft.adjacentScope}
             onChange={(event) => setDraft((current) => ({ ...current, adjacentScope: event.target.value as AdjacentScope }))}
@@ -173,7 +174,7 @@ export function StudentRuleInspector({
       {draft.type === 'must_not_adjacent' ? (
         <>
           <label className="field">
-            不相邻范围
+            {t('notAdjacentScope')}
             <select
               value={draft.notAdjacentScope}
               onChange={(event) =>
@@ -192,7 +193,7 @@ export function StudentRuleInspector({
               checked={draft.includeDiagonal}
               onChange={(event) => setDraft((current) => ({ ...current, includeDiagonal: event.target.checked }))}
             />
-            含斜对角
+            {t('includeDiagonal')}
           </label>
         </>
       ) : null}
@@ -210,7 +211,7 @@ export function StudentRuleInspector({
                 }))
               }
             >
-              第{row}排
+              {t('rowLabel', { row })}
             </button>
           ))}
         </div>
@@ -229,7 +230,7 @@ export function StudentRuleInspector({
                 }))
               }
             >
-              第{col}列
+              {t('colLabel', { col })}
             </button>
           ))}
         </div>
@@ -263,10 +264,10 @@ export function StudentRuleInspector({
       {error ? <p className="inspector-error">{error}</p> : null}
       <div className="action-row">
         <button className="btn primary" type="button" data-testid="save-rule-edit" onClick={() => saveDraft(editingId ?? undefined)}>
-          保存
+          {t('save')}
         </button>
         <button className="btn" type="button" onClick={cancelEditor}>
-          取消
+          {t('cancel')}
         </button>
       </div>
     </div>
@@ -277,39 +278,39 @@ export function StudentRuleInspector({
       <div className="inspector-head">
         <div>
           <strong data-testid="selected-student-name">
-            {student.chineseName}（{student.seatNumber}）
+            {student.chineseName}{getLang() === 'zh' ? `（${student.seatNumber}）` : ` (${student.seatNumber})`}
           </strong>
-          <div className="muted">{pos ? `第${pos.row}排第${pos.col}列` : '暂存区'}</div>
+          <div className="muted">{pos ? t('rowColLabel', { row: pos.row, col: pos.col }) : t('benchShort')}</div>
         </div>
         <button className="btn" type="button" data-testid="deselect-student" onClick={onDeselect}>
-          取消选中
+          {t('deselect')}
         </button>
       </div>
       <div className="action-row">
         {seat ? (
           <button className="btn" type="button" data-testid="move-to-bench" onClick={onMoveToBench}>
-            移到暂存区
+            {t('moveToBench')}
           </button>
         ) : (
-          <span className="help">再点任意座位即可入座或互换。</span>
+          <span className="help">{t('tapSeatToPlace')}</span>
         )}
       </div>
       {locked && pos ? (
         <div className="inspector-lock" data-testid="student-lock-status">
-          <span>已固定：第{pos.row}排第{pos.col}列</span>
+          <span>{t('lockedAt', { row: pos.row, col: pos.col })}</span>
           <button className="btn" type="button" data-testid="unlock-student" onClick={onUnlock}>
-            解锁 / 取消
+            {t('unlockCancel')}
           </button>
         </div>
       ) : seat ? (
         <p className="help" data-testid="student-unlocked">
-          未固定。点座位右上角锁头即可固定此排此列。
+          {t('notLockedHelp')}
         </p>
       ) : null}
       <div className="inspector-rules" data-testid="selected-student-rules">
         {studentRules.length === 0 ? (
           <p className="help" data-testid="no-student-rules">
-            暂无排座条件
+            {t('noStudentRules')}
           </p>
         ) : (
           studentRules.map((rule) => {
@@ -318,7 +319,7 @@ export function StudentRuleInspector({
               <div className="inspector-rule" key={rule.id} data-testid={`student-rule-${rule.id}`}>
                 <div className="inspector-rule-row">
                   <button type="button" className="inspector-rule-main" onClick={() => startEdit(rule)}>
-                    <span className={`status-badge ${ok ? 'ok' : 'bad'}`}>{ok ? '满足' : '冲突'}</span>
+                    <span className={`status-badge ${ok ? 'ok' : 'bad'}`}>{ok ? t('satisfied') : t('conflictBadge')}</span>
                     <span>
                       <strong>{ruleTitle(rule)}</strong>
                       <span className="muted"> · {ruleDetail(rule, names, student.id)}</span>
@@ -326,7 +327,7 @@ export function StudentRuleInspector({
                   </button>
                   <div className="inspector-rule-actions">
                     <button className="btn" type="button" data-testid={`adjust-rule-${rule.id}`} onClick={() => startEdit(rule)}>
-                      调整
+                      {t('adjust')}
                     </button>
                     <button
                       className="btn"
@@ -337,7 +338,7 @@ export function StudentRuleInspector({
                         if (editingId === rule.id) cancelEditor()
                       }}
                     >
-                      删除
+                      {t('delete')}
                     </button>
                   </div>
                 </div>
@@ -352,10 +353,10 @@ export function StudentRuleInspector({
         editor
       ) : (
         <button className="btn primary" type="button" data-testid="add-student-rule" onClick={startAdd}>
-          + 添加条件
+          {t('addRule')}
         </button>
       )}
-      <p className="help">点另一座位仍可互换；再点同一名同学可取消选中。</p>
+      <p className="help">{t('inspectorHelp')}</p>
     </section>
   )
 }

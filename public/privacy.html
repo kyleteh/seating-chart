@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>隐私政策 | 班级座位表编排器</title>
+<title data-zh="隐私政策 | 班级座位表编排器" data-en="Privacy Policy | Classroom Seating Chart Editor">隐私政策 | 班级座位表编排器</title>
 <link rel="icon" type="image/svg+xml" href="/seating-chart/favicon.svg">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#24332c;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif;line-height:1.75}
@@ -13,14 +13,53 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 .meta{color:#526157;font-size:.92rem}nav,footer{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0}hr{border:0;border-top:1px solid #dce3dc;margin:36px 0}
 @media(max-width:600px){main{padding:12px}article{padding:20px 16px}h1{font-size:1.5rem}}
 </style>
+<style>
+.lang-pick{margin-left:auto;display:inline-flex;border:1px solid #dce3dc;border-radius:10px;overflow:hidden;background:#fff}
+.lang-pick button{min-width:44px;min-height:44px;border:0;background:transparent;font:inherit;cursor:pointer;color:#526157}
+.lang-pick button+button{border-left:1px solid #dce3dc}
+.lang-pick button[aria-pressed=true]{background:#e5f3ef;color:#0f5138;font-weight:700}
+html[data-lang=en] [data-l=zh],html[data-lang=zh] [data-l=en]{display:none}
+</style>
+<script>
+(function(){
+  var KEY='classroom-seating-chart-lang';
+  function saved(){try{var v=localStorage.getItem(KEY);return v==='zh'||v==='en'?v:null}catch(e){return null}}
+  function detect(){
+    var q=new URLSearchParams(location.search).get('lang');
+    if(q==='zh'||q==='en')return q;
+    var s=saved(); if(s)return s;
+    var l=(navigator.languages&&navigator.languages[0])||navigator.language||'';
+    return /^zh\b/i.test(l)?'zh':'en';
+  }
+  function apply(lang){
+    document.documentElement.setAttribute('data-lang',lang);
+    document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+    var t=document.querySelector('title');
+    if(t&&t.dataset.en)t.textContent=lang==='en'?t.dataset.en:t.dataset.zh;
+    document.querySelectorAll('.lang-pick button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===lang))});
+    document.querySelectorAll('a[data-keep-lang]').forEach(function(a){a.href=a.getAttribute('data-keep-lang')+'?lang='+lang});
+  }
+  apply(detect());
+  document.addEventListener('DOMContentLoaded',function(){
+    apply(detect());
+    document.querySelectorAll('.lang-pick button').forEach(function(b){b.addEventListener('click',function(){
+      try{localStorage.setItem(KEY,b.dataset.set)}catch(e){}
+      var u=new URL(location.href);u.searchParams.set('lang',b.dataset.set);history.replaceState(null,'',u);
+      apply(b.dataset.set);
+    })});
+  });
+  window.addEventListener('storage',function(e){if(e.key===KEY||e.key===null)apply(detect())});
+})();
+</script>
+
 </head>
 <body>
 <main>
-<nav><a href="/seating-chart/">← 返回班级座位表编排器</a><a href="/seating-chart/privacy.html">隐私政策</a><a href="/seating-chart/terms.html">使用条款</a></nav>
+<nav><a href="/seating-chart/" data-keep-lang="/seating-chart/"><span data-l="zh">← 返回班级座位表编排器</span><span data-l="en">← Back to Classroom Seating Chart Editor</span></a><a href="/seating-chart/privacy.html" data-keep-lang="/seating-chart/privacy.html"><span data-l="zh">隐私政策</span><span data-l="en">Privacy Policy</span></a><a href="/seating-chart/terms.html" data-keep-lang="/seating-chart/terms.html"><span data-l="zh">使用条款</span><span data-l="en">Terms of Use</span></a><span class="lang-pick" role="group" aria-label="中文 / EN"><button type="button" data-set="zh" lang="zh-CN">中文</button><button type="button" data-set="en" lang="en">EN</button></span></nav>
 <article>
-
+<div data-l="zh">
 <h1>班级座位表编排器 · 隐私政策</h1>
-<p class="meta">生效日期：2026-12-30 · <a href="#english">English version</a></p>
+<p class="meta">生效日期：2026-12-30</p>
 <p>本政策适用于 <a href="https://kyleteh.github.io/seating-chart/">https://kyleteh.github.io/seating-chart/</a> 上的「班级座位表编排器」。本应用帮助教师按照条件编排教室座位、交换座位、保存座位快照，以及打印或导出 A4 横版座位表。</p>
 
 <h2>1. 你输入的数据</h2>
@@ -31,6 +70,7 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <li><code>classroom-seating-chart-has-used</code>：记录你是否已打开过欢迎对话框。</li>
 <li><code>classroom-seating-chart-drive-meta</code>：最后修改时间和最后同步或导出时间。</li>
 <li><code>classroom-seating-chart-drive-session</code>：是否连接了 Google Drive，以及云端存档的文件 ID。</li>
+<li><code>classroom-seating-chart-lang</code>：你通过语言切换选择的显示语言（中文或英文）。它只是显示偏好，不属于班级数据、备份或 Google Drive 存档。</li>
 </ul>
 <p>应用还使用以下浏览器会话存储（sessionStorage）项目，关闭该标签页后会被清除：</p>
 <ul>
@@ -58,7 +98,7 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <p>你通过「意见反馈」提交的内容会发送到本网站所有者的 Google 表单；该表单要求填写者登录 Google，并可接收截图，请勿在反馈内容或截图中包含学生的个人信息。</p>
 
 <h3>匿名使用统计（GoatCounter）</h3>
-<p>正式网站使用 <a href="https://www.goatcounter.com/">GoatCounter</a> 收集匿名使用统计，帮助我们了解网站和各项功能的使用情况。打开应用时会统计一次访问，并记录来源网站、浏览器、操作系统、屏幕尺寸、浏览器语言和国家或地区。此外，应用还会分别统计以下操作的次数：开始登录 Google、登录成功、登录失败或取消、新建班级、导入名单、随机排座、微调座位、保存存档、打开意见反馈，以及打印、导出 PDF 和导出高清图片。</p>
+<p>正式网站使用 <a href="https://www.goatcounter.com/">GoatCounter</a> 收集匿名使用统计，帮助我们了解网站和各项功能的使用情况。打开应用时会统计一次访问，并记录来源网站、浏览器、操作系统、屏幕尺寸、浏览器语言和国家或地区。此外，应用还会分别统计以下操作的次数：开始登录 Google、登录成功、登录失败或取消、新建班级、导入名单、随机排座、微调座位、保存存档、打开意见反馈、切换语言，以及打印、导出 PDF 和导出高清图片。</p>
 <p>这些操作只使用固定的事件名称。应用不会向 GoatCounter 发送学生姓名、班级名称、邮箱、文件名、学生名单或座位表内容。加载统计脚本前，应用会从地址栏移除 Google 登录返回的访问令牌和查询参数，统计请求只记录固定的页面路径或事件名称。</p>
 <p>这些统计不会与你的 Google 账号关联，Google 登录数据和 Google Drive 中的存档也不会发送给 GoatCounter。GoatCounter 会根据 IP 地址推断国家或地区；根据其隐私政策，它不存储 IP 地址，也不使用 Cookie 进行统计。如果你的浏览器拦截了统计服务，应用仍可正常使用。详情见 <a href="https://www.goatcounter.com/help/privacy">GoatCounter 隐私政策</a>。</p>
 
@@ -82,28 +122,71 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <h2>7. 变更与联系方式</h2>
 <p>如本政策有变更，更新后的版本和日期会发布在此页面。有关隐私的问题，请发送邮件至 <a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>。</p>
 
-<hr>
-<section id="english" lang="en">
-<h2>Privacy Policy (English)</h2>
+</div>
+<div data-l="en" lang="en">
+<h1>Classroom Seating Chart Editor · Privacy Policy</h1>
 <p class="meta">Effective date: 2026-12-30</p>
-<p>This policy applies to 班级座位表编排器 (Classroom Seating Chart Editor) at <a href="https://kyleteh.github.io/seating-chart/">https://kyleteh.github.io/seating-chart/</a>. The app stores the class and seating data you enter or import, including student names and numbers, seating rules, layouts, snapshots, and print settings, in your browser's localStorage. You can use the app without signing in. Local storage also records whether you have seen the welcome dialog, modification and sync timestamps, and whether Google Drive is connected together with the saved file's ID. The app also uses sessionStorage, which is cleared when the tab is closed, to keep the Google access token and its expiry time (<code>classroom-seating-chart-drive-token</code>) so syncing can continue after a reload or after returning from Google sign-in in the same tab, and to keep a random <code>classroom-seating-chart-oauth-state</code> value that verifies the sign-in result when Safari uses full-page redirect sign-in. Signing out deletes the stored token. A newly opened tab in the same browser can receive the token from another tab that is still open; it is shared only between open tabs of the same browser and kept only in memory and session storage, never in localStorage, so after the browser is closed you need to sign in again. Signing out in one tab also signs out the other open tabs.</p>
-<h3>Google user data</h3>
-<p>When you connect Google Drive, or tap to reconnect, it requests only <code>https://www.googleapis.com/auth/drive.file</code>. This scope permits access to specific Drive files created by the app or opened with it. The app does not request access to your entire Drive, Gmail, contacts, or Google profile. Your browser uses the access token to find, create, read, and update <code>班级座位表编排器_云端存档.json</code> in your own Google Drive. That file contains your seating data, sync timestamps, and metadata identifying the app's backup. Changes sync automatically while connected. The app does not change the file's sharing permissions.</p>
-<h3>Sharing and third parties</h3>
-<p>The app runs in your browser and has no backend server of its own. The developer does not receive your seating data or Google user data, sell it, or use it for advertising. The app connects directly to Google for sign-in and Drive storage and loads fonts from Google Fonts. GitHub hosts the website. The production website also sends anonymous usage statistics to GoatCounter, as described below. These providers receive standard connection information such as IP addresses. Files you export or share are handled according to where you send them.</p>
-<p>Feedback you submit goes to a Google Form owned by the site owner; the form asks respondents to sign in with Google and can accept screenshots, so please do not include students’ personal data in your feedback or screenshots.</p>
+<p>This policy applies to Classroom Seating Chart Editor (班级座位表编排器) at <a href="https://kyleteh.github.io/seating-chart/">https://kyleteh.github.io/seating-chart/</a>. The app helps teachers arrange classroom seats according to rules, swap seats, save seating snapshots, and print or export A4 landscape seating charts.</p>
+
+<h2>1. Data you enter</h2>
+<p>Data you enter or import is stored in the local storage (localStorage) of your current browser. This includes class names, students’ Chinese and English names, student or seat numbers, class monitor details, classroom layouts, seating rules, seating arrangements, snapshots and print settings. You can use local storage only, without signing in to Google.</p>
+<p>The app uses the following browser local storage entries:</p>
+<ul>
+<li><code>classroom-seating-chart-v1</code>: class, student and seating chart data.</li>
+<li><code>classroom-seating-chart-has-used</code>: records whether you have already seen the welcome dialog.</li>
+<li><code>classroom-seating-chart-drive-meta</code>: the last modification time and the last sync or export time.</li>
+<li><code>classroom-seating-chart-drive-session</code>: whether Google Drive is connected, and the file ID of the cloud save.</li>
+<li><code>classroom-seating-chart-lang</code>: the display language (Chinese or English) you chose with the language switch. It is a display preference only and is not part of your class data, backups or Google Drive save.</li>
+</ul>
+<p>The app also uses the following browser session storage (sessionStorage) entries, which are cleared when the tab is closed:</p>
+<ul>
+<li><code>classroom-seating-chart-drive-token</code>: the Google access token and its expiry time. It is kept here so that syncing can continue without signing in again after a reload of the same tab or after returning from the Google sign-in page. Clicking “Sign out” deletes it. A newly opened tab in the same browser obtains this token from another tab that is still open; the token is passed only between the memory and session storage of these tabs and is never written to localStorage, so you still need to sign in again after closing the browser. Signing out in one tab also signs out the other open tabs.</li>
+<li><code>classroom-seating-chart-oauth-state</code>: a random value used to verify the result returned by Google when Safari uses full-page redirect sign-in. It is deleted immediately after the return.</li>
+</ul>
+
+<h2>2. Access to and use of Google user data</h2>
+<p>When you choose to connect Google Drive, or tap to reconnect, the app requests access. In Safari (including iPhone, iPad and Mac), the page redirects to the Google sign-in page and returns to this page with an access token when sign-in is complete; other browsers use the Google Identity Services sign-in window. Google sign-in never pops up automatically when the page opens. The app requests only one permission:</p>
+<p><code>https://www.googleapis.com/auth/drive.file</code></p>
+<p>This permission lets the app view, create and modify specific Drive files that the app created or that you opened with the app through Google’s related features. The app does not request access to your entire Google Drive, and does not request Gmail, Google Contacts or Google profile permissions, nor does it obtain your Google password.</p>
+<p>After authorisation, your browser uses the access token directly to look for this app’s save. If none is found, the app saves the current data as a new file; if one is found, the app reads it and either loads it into the browser or, when the local and cloud data differ, asks you to choose which version to keep. While connected, changes sync automatically to Google Drive, and you can also sync manually.</p>
+<p>The cloud file is named <code>班级座位表编排器_云端存档.json</code> and is stored in your own Google Drive. It contains your class seating data, sync times and file properties used to identify this app’s save. The app does not change the Google Drive sharing settings of this file.</p>
+
+<h2>3. Data sharing and third-party services</h2>
+<p>The app runs in your browser and has no backend server of its own. It does not send your seating charts or Google user data to the developer’s servers. The developer does not sell your data or use it for advertising. The app contains no ads. The production website sends the anonymous usage statistics described below to the third-party analytics service GoatCounter. Apart from that, the app connects to the services listed below.</p>
+<p>Data may reach other services in the following cases:</p>
+<ul>
+<li><strong>Google:</strong> the app loads the Google sign-in script from <code>accounts.google.com</code> and reads and writes your Google Drive save through <code>www.googleapis.com</code>. These Google services handle data according to the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
+<li><strong>Google Fonts:</strong> the app loads fonts from <code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>. The app itself does not send seating chart content through these font requests, but Google receives standard connection information such as your IP address.</li>
+<li><strong>GitHub:</strong> the website is hosted on GitHub Pages. When you visit the website or this page, GitHub processes the connection information needed to serve the site, such as IP addresses. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a> for details.</li>
+<li><strong>Sharing you choose:</strong> you can export JSON backups, images or CSV files, or print seating charts, and use your device’s sharing features to send a backup to an app you choose. Copies you share are handled by the recipient and the relevant service.</li>
+</ul>
+
+<p>Feedback you submit through “Feedback” is sent to a Google Form owned by the site owner. The form asks respondents to sign in with Google and can accept screenshots, so please do not include students’ personal information in your feedback or screenshots.</p>
 
 <h3>Anonymous usage statistics (GoatCounter)</h3>
-<p>The production website uses <a href="https://www.goatcounter.com/">GoatCounter</a> to collect anonymous usage statistics and help us understand how the website and its features are used. It counts visits to the app and records the referring website, browser, operating system, screen size, browser language, and country or region. It also counts the following actions separately: starting Google sign-in, successful sign-in, failed or cancelled sign-in, creating a class, importing a roster, generating random seating, nudging seats, saving a snapshot, printing, exporting a PDF, exporting a high-resolution image, and opening the feedback form.</p>
-<p>These actions use fixed event names only. The app does not send student names, class names, email addresses, file names, student rosters, or seating chart content to GoatCounter. Before loading the analytics script, the app removes the access token returned by Google sign-in and any query parameters from the address bar. Analytics requests record only a fixed page path or event name.</p>
-<p>These statistics are not linked to your Google account. Neither Google sign-in data nor the archives in your Google Drive are sent to GoatCounter. GoatCounter uses your IP address to infer your country or region; according to its privacy policy, it does not store IP addresses or use cookies for analytics. The app continues to work normally if your browser blocks analytics. See the <a href="https://www.goatcounter.com/help/privacy">GoatCounter privacy policy</a> for details.</p>
-<h3>Limited Use</h3>
-<p>班级座位表编排器's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
-<h3>Revoking access and deleting data</h3>
-<p>Data remains stored until you delete it. You can revoke access at any time through <a href="https://myaccount.google.com/permissions">Google Account connections</a>. Signing out disconnects Google Drive but does not delete your data. To delete your data, sign out first, delete <code>班级座位表编排器_云端存档.json</code> from your Google Drive and empty the Drive trash, clear the site data for <code>https://kyleteh.github.io</code> in your browser (or delete the four local storage entries listed above and close the app), and delete any exported copies. Revoking access does not itself delete stored data. If you remain connected, a later sync may recreate a deleted Drive file.</p>
-<h3>Changes and contact</h3>
-<p>Updates to this policy will be published on this page with a revised date. Contact: <a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>.</p>
-</section>
+<p>The production website uses <a href="https://www.goatcounter.com/">GoatCounter</a> to collect anonymous usage statistics that help us understand how the website and its features are used. A visit is counted when the app is opened, recording the referring website, browser, operating system, screen size, browser language and country or region. The app also separately counts how often the following actions occur: starting Google sign-in, successful sign-in, failed or cancelled sign-in, creating a class, importing a roster, generating random seating, nudging seats, saving a snapshot, opening the feedback form, switching the language, and printing, exporting a PDF and exporting a high-resolution image.</p>
+<p>These actions use fixed event names only. The app does not send student names, class names, email addresses, file names, student rosters or seating chart content to GoatCounter. Before loading the analytics script, the app removes the access token returned by Google sign-in and any query parameters from the address bar, and analytics requests record only a fixed page path or event name.</p>
+<p>These statistics are not linked to your Google account. Neither Google sign-in data nor the saves in your Google Drive are sent to GoatCounter. GoatCounter uses your IP address to infer your country or region; according to its privacy policy, it does not store IP addresses or use cookies for analytics. If your browser blocks the analytics service, the app still works normally. See the <a href="https://www.goatcounter.com/help/privacy">GoatCounter privacy policy</a> for details.</p>
+
+<h2>4. Google API Limited Use disclosure</h2>
+<p>Classroom Seating Chart Editor’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>5. Retention, revoking access and deleting data</h2>
+<p>Browser data is kept until you delete it; the Google Drive save is kept until you delete it in Google Drive. Clicking “Sign out” in the app stops syncing and clears the access token of the current page; if there is a current access token, the app also asks Google to revoke it. Signing out does not delete seating charts in the browser or in Google Drive.</p>
+<ol>
+<li>To revoke access, open the <a href="https://myaccount.google.com/permissions">third-party connections page of your Google Account</a>, select this app and remove its access.</li>
+<li>To delete cloud data, first sign out of Google Drive in the app to stop syncing, then find and delete <code>班级座位表编排器_云端存档.json</code> in <a href="https://drive.google.com/">Google Drive</a>, and empty the trash to delete it permanently. If you stay connected, a later sync may recreate a deleted cloud file.</li>
+<li>To delete local data, clear the site data (local storage) for <code>https://kyleteh.github.io</code> in your browser settings. You can also delete the local storage entries listed above in the browser developer tools and then close the app page. Clearing all site data also affects other pages on the same domain.</li>
+<li>Delete any copies you downloaded, printed or shared elsewhere.</li>
+</ol>
+<p>Revoking access does not automatically delete existing data. Because the developer does not store this data, you can delete it yourself. If you need help, contact the developer at the email address below.</p>
+
+<h2>6. Student information</h2>
+<p>This app is for teachers arranging seats. Teachers should enter only the student information needed to arrange seats, and keep exported files that contain student information safe. The built-in sample roster is fictional data.</p>
+
+<h2>7. Changes and contact</h2>
+<p>If this policy changes, the updated version and date will be published on this page. For privacy questions, email <a href="mailto:kyleteh91@gmail.com">kyleteh91@gmail.com</a>.</p>
+</div>
 
 </article>
 </main>

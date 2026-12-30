@@ -1,6 +1,7 @@
 import { padSeatNumber } from './format'
 import { createId } from './sample'
 import type { Student } from './types'
+import { t } from '../i18n'
 
 export interface ParsedRosterRow {
   seatNumber: string
@@ -191,7 +192,7 @@ export function parseCsv(text: string): ParsedRosterRow[] {
 }
 
 export function studentsToCsv(students: Student[], assignmentNote?: Array<{ student: Student; row?: number; col?: number }>): string {
-  const header = assignmentNote ? '座号,中文名,英文名,排,列' : '座号,中文名,英文名'
+  const header = (assignmentNote ? [t('csvSeat'), t('csvChinese'), t('csvEnglish'), t('csvRow'), t('csvCol')] : [t('csvSeat'), t('csvChinese'), t('csvEnglish')]).join(',')
   const lines = [header]
   if (assignmentNote) {
     for (const item of assignmentNote) {

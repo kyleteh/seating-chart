@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MAX_DIM, MIN_DIM, clampDim } from '../lib/geometry'
+import { t } from '../i18n'
 
 interface Props {
   label: string
@@ -32,7 +33,7 @@ export function DimensionField({ label, value, testId, onCommit }: Props) {
     <label className="field">
       {label}
       <span className="dim-stepper">
-        <button type="button" className="icon-btn" aria-label={`${label}减少`} onClick={() => step(-1)}>
+        <button type="button" className="icon-btn" aria-label={t('decreaseLabel', { label })} onClick={() => step(-1)}>
           −
         </button>
         <input
@@ -58,7 +59,7 @@ export function DimensionField({ label, value, testId, onCommit }: Props) {
             }
           }}
         />
-        <button type="button" className="icon-btn" aria-label={`${label}增加`} onClick={() => step(1)}>
+        <button type="button" className="icon-btn" aria-label={t('increaseLabel', { label })} onClick={() => step(1)}>
           +
         </button>
       </span>

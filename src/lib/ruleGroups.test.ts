@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { t } from '../i18n'
 import { RULE_CATEGORIES, rulesOfType } from './ruleGroups'
 import { createSampleRules } from './sample'
 
@@ -11,7 +12,7 @@ describe('rule categories', () => {
       'must_adjacent',
       'must_not_adjacent',
     ])
-    expect(RULE_CATEGORIES.map((item) => item.title)).toEqual([
+    expect(RULE_CATEGORIES.map((item) => t(item.title))).toEqual([
       '排位范围（前排 / 后排 / 指定排）',
       '指定列',
       '必须同桌',

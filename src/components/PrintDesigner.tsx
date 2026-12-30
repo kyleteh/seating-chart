@@ -12,6 +12,7 @@ import {
   type PrintRegion,
   type PrintStyle,
 } from '../lib/printStyle'
+import { t, type MessageKey } from '../i18n'
 
 interface Props {
   style: PrintStyle
@@ -49,7 +50,7 @@ function SizeControl({
     <label className="print-size-control">
       <span>{label}</span>
       <span className="dim-stepper">
-        <button type="button" className="icon-btn" aria-label={`${label}减小`} onClick={() => onCommit(clampSize(value - 1))}>
+        <button type="button" className="icon-btn" aria-label={t('shrinkLabel', { label })} onClick={() => onCommit(clampSize(value - 1))}>
           −
         </button>
         <input
@@ -73,7 +74,7 @@ function SizeControl({
             }
           }}
         />
-        <button type="button" className="icon-btn" aria-label={`${label}增大`} onClick={() => onCommit(clampSize(value + 1))}>
+        <button type="button" className="icon-btn" aria-label={t('growLabel', { label })} onClick={() => onCommit(clampSize(value + 1))}>
           +
         </button>
       </span>
@@ -82,7 +83,7 @@ function SizeControl({
         min={MIN_PRINT_FONT}
         max={MAX_PRINT_FONT}
         value={value}
-        aria-label={`${label}滑杆`}
+        aria-label={t('sliderLabel', { label })}
         onChange={(event) => onCommit(clampSize(Number(event.target.value)))}
       />
       <strong data-testid={`${testId}-value`}>{value}px</strong>
@@ -105,20 +106,20 @@ function ColorEditor({
   onPicked,
 }: {
   style: PrintStyle
-  selected: { id: PrintRegion; label: string }
+  selected: { id: PrintRegion; label: MessageKey }
   onChange: (next: PrintStyle) => void
   onPicked?: () => void
 }) {
   return (
     <>
-      <div className="print-color-panel-head">当前编辑：{selected.label}颜色</div>
+      <div className="print-color-panel-head">{t('editingColor', { region: t(selected.label) })}</div>
       <div className="print-swatches">
         {PRINT_SWATCHES.map((color) => (
           <button
             key={color}
             type="button"
             className="print-swatch"
-            aria-label={`${selected.label} ${color}`}
+            aria-label={`${t(selected.label)} ${color}`}
             style={{ background: color }}
             onClick={() => {
               onChange({ ...style, colors: { ...style.colors, [selected.id]: color } })
@@ -127,7 +128,7 @@ function ColorEditor({
           />
         ))}
         <label className="print-custom-color">
-          自定义
+          {t('customColor')}
           <input
             type="color"
             data-testid="print-custom-color"
@@ -152,7 +153,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
     <div className="print-designer" data-testid="print-designer">
       <div className="print-font-grid">
         <label className="field">
-          中文字体
+          {t('chineseFont')}
           <select
             data-testid="print-cn-font"
             value={style.chineseFont}
@@ -160,19 +161,19 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           >
             {CHINESE_FONTS.map((font) => (
               <option key={font.id} value={font.id}>
-                {font.label}
+                {t(font.label)}
               </option>
             ))}
           </select>
         </label>
         <SizeControl
-          label="中文字号"
+          label={t('chineseSize')}
           testId="print-cn-size"
           value={style.chineseSize}
           onCommit={(chineseSize) => onChange({ ...style, chineseSize })}
         />
         <label className="field">
-          英文字体
+          {t('englishFont')}
           <select
             data-testid="print-en-font"
             value={style.englishFont}
@@ -186,13 +187,13 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           </select>
         </label>
         <SizeControl
-          label="英文字号"
+          label={t('englishSize')}
           testId="print-en-size"
           value={style.englishSize}
           onCommit={(englishSize) => onChange({ ...style, englishSize })}
         />
         <label className="field">
-          数字字体
+          {t('numberFont')}
           <select
             data-testid="print-num-font"
             value={style.numberFont}
@@ -206,7 +207,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           </select>
         </label>
         <SizeControl
-          label="数字字号"
+          label={t('numberSize')}
           testId="print-num-size"
           value={style.numberSize}
           onCommit={(numberSize) => onChange({ ...style, numberSize })}
@@ -223,7 +224,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
             onChange({ ...style, mode: 'bw' })
           }}
         >
-          黑白
+          {t('blackWhite')}
         </button>
         <button
           type="button"
@@ -231,7 +232,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           data-testid="print-mode-color"
           onClick={() => onChange({ ...style, mode: 'color' })}
         >
-          彩色
+          {t('colorMode')}
         </button>
         {style.mode === 'color' ? (
           <button
@@ -240,7 +241,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
             data-testid="print-reset-colors"
             onClick={() => onChange({ ...style, colors: { ...DEFAULT_COLOR_COLORS } })}
           >
-            恢复默认配色
+            {t('resetColors')}
           </button>
         ) : null}
       </div>
@@ -257,7 +258,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
                 onClick={() => onSelectRegion(region.id)}
               >
                 <span className="print-color-dot" style={{ background: style.colors[region.id] }} />
-                {region.label}
+                {t(region.label)}
               </button>
             ))}
           </div>
@@ -266,7 +267,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
               <ColorEditor style={style} selected={selected} onChange={onChange} />
             </div>
           ) : (
-            <p className="help">点击预览中的背景、格子、走道、教师用桌或文字，即可改颜色。</p>
+            <p className="help">{t('printDesignerHelp')}</p>
           )}
           {selected && pickerAt ? (
             <div

@@ -1,6 +1,7 @@
 import { createLayout, isSeatEnabled, listEnabledSeats, parseSeatId, resizeLayout, seatId } from './geometry'
 import { createId } from './sample'
 import type { ClassProject, Layout, Rule, Snapshot, Student } from './types'
+import { t } from '../i18n'
 
 export type ShiftDirection = 'left' | 'right' | 'forward' | 'back'
 
@@ -221,7 +222,7 @@ export function shiftSeats(project: ClassProject, direction: ShiftDirection): Cl
 }
 
 export function captureSnapshot(project: ClassProject, name: string, createdAt = new Date().toISOString()): Snapshot {
-  const label = name.trim() || `存档 ${project.snapshots.length + 1}`
+  const label = name.trim() || t('snapshotDefaultName', { n: project.snapshots.length + 1 })
   return {
     id: createId('snap'),
     name: label,

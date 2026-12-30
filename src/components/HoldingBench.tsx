@@ -1,4 +1,5 @@
 import type { Student } from '../lib/types'
+import { t } from '../i18n'
 
 interface Props {
   students: Student[]
@@ -26,14 +27,14 @@ export function HoldingBench({ students, selectedStudentId, onSelect, onDropStud
       }}
     >
       <div className="holding-head">
-        <strong>暂存区 / 闲置区</strong>
-        <span className="muted">{students.length ? `${students.length} 人待安排` : '可把同学拖到这里暂存'}</span>
+        <strong>{t('benchTitle')}</strong>
+        <span className="muted">{students.length ? t('benchWaiting', { n: students.length }) : t('benchDragHint')}</span>
         <button className="btn" type="button" data-testid="fill-bench" onClick={onFillEmpty} disabled={students.length === 0}>
-          全部放回空位
+          {t('benchFillAll')}
         </button>
       </div>
       <div className="holding-list">
-        {students.length === 0 ? <span className="help">暂存区是空的。点选座位上的同学后，可点「移到暂存区」。</span> : null}
+        {students.length === 0 ? <span className="help">{t('benchEmpty')}</span> : null}
         {students.map((student) => (
           <button
             key={student.id}

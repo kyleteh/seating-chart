@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 export type BackupSaveResult = 'shared' | 'saved' | 'downloaded' | 'cancelled'
 
 export interface BackupFileHandle {
@@ -41,7 +42,7 @@ export async function saveBackupFile(file: File, mode: 'smart' | 'download', dep
   if (mode === 'download') return downloadBackup(file, deps)
 
   if (deps.canShare && deps.share) {
-    const payload = { files: [file], title: '座位表备份', text: '可选择 Google Drive 保存备份' }
+    const payload = { files: [file], title: t('backupShareTitle'), text: t('backupShareText') }
     try {
       if (deps.canShare(payload)) {
         await deps.share(payload)
@@ -56,7 +57,7 @@ export async function saveBackupFile(file: File, mode: 'smart' | 'download', dep
     try {
       const handle = await deps.showSaveFilePicker({
         suggestedName: file.name,
-        types: [{ description: '座位表备份', accept: { 'application/json': ['.json'] } }],
+        types: [{ description: t('backupShareTitle'), accept: { 'application/json': ['.json'] } }],
       })
       const writable = await handle.createWritable()
       await writable.write(file)

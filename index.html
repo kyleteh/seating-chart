@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <script>
+      // Set the page language before the app loads: saved choice, otherwise the browser language.
+      (function () {
+        try {
+          var v = localStorage.getItem('classroom-seating-chart-lang')
+          if (v !== 'zh' && v !== 'en') {
+            var l = (navigator.languages && navigator.languages[0]) || navigator.language || ''
+            v = /^zh\b/i.test(l) ? 'zh' : 'en'
+          }
+          document.documentElement.lang = v === 'zh' ? 'zh-CN' : 'en'
+          document.documentElement.setAttribute('data-lang', v)
+        } catch (e) {}
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>班级座位表编排器 | Classroom Seating Chart Editor</title>
     <meta name="description" content="班级座位表编排器是供教师使用的在线座位表工具，可按条件编排教室座位、交换座位、保存快照，并打印或导出 A4 横版座位表。" />

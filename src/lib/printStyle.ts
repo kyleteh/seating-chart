@@ -1,3 +1,4 @@
+import type { MessageKey } from '../i18n'
 export type PrintMode = 'bw' | 'color'
 export type PrintRegion = 'page' | 'cell' | 'aisle' | 'teacher' | 'text'
 export type ChineseFontId = 'kaiti' | 'songti' | 'heiti' | 'fangsong'
@@ -22,19 +23,19 @@ export interface PrintStyle {
   numberSize: number
 }
 
-export const PRINT_REGIONS: Array<{ id: PrintRegion; label: string }> = [
-  { id: 'page', label: '整体背景' },
-  { id: 'cell', label: '格子' },
-  { id: 'aisle', label: '走道' },
-  { id: 'teacher', label: '教师用桌' },
-  { id: 'text', label: '字体' },
+export const PRINT_REGIONS: Array<{ id: PrintRegion; label: MessageKey }> = [
+  { id: 'page', label: 'regionPage' },
+  { id: 'cell', label: 'regionCell' },
+  { id: 'aisle', label: 'regionAisle' },
+  { id: 'teacher', label: 'regionTeacher' },
+  { id: 'text', label: 'regionText' },
 ]
 
-export const CHINESE_FONTS: Array<{ id: ChineseFontId; label: string; stack: string }> = [
-  { id: 'kaiti', label: '楷体', stack: "KaiTi, 'TW-Kai', 'Kaiti SC', STKaiti, serif" },
-  { id: 'songti', label: '宋体', stack: "SimSun, 'Songti SC', 'Noto Serif SC', serif" },
-  { id: 'heiti', label: '黑体', stack: "SimHei, 'Heiti SC', 'Noto Sans SC', sans-serif" },
-  { id: 'fangsong', label: '仿宋', stack: "FangSong, STFangsong, 'Zhuque Fangsong', serif" },
+export const CHINESE_FONTS: Array<{ id: ChineseFontId; label: MessageKey; stack: string }> = [
+  { id: 'kaiti', label: 'fontKaiti', stack: "KaiTi, 'TW-Kai', 'Kaiti SC', STKaiti, serif" },
+  { id: 'songti', label: 'fontSongti', stack: "SimSun, 'Songti SC', 'Noto Serif SC', serif" },
+  { id: 'heiti', label: 'fontHeiti', stack: "SimHei, 'Heiti SC', 'Noto Sans SC', sans-serif" },
+  { id: 'fangsong', label: 'fontFangsong', stack: "FangSong, STFangsong, 'Zhuque Fangsong', serif" },
 ]
 
 export const LATIN_FONTS: Array<{ id: LatinFontId; label: string; stack: string }> = [

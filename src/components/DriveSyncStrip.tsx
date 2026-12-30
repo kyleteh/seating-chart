@@ -1,4 +1,5 @@
 import { formatBackupTime } from '../lib/driveGuard'
+import { t } from '../i18n'
 
 export type DriveStripPhase = 'signed-out' | 'reading' | 'syncing' | 'synced' | 'error' | 'reconnect' | 'conflict'
 
@@ -19,7 +20,7 @@ export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, o
       <div className="drive-sync reconnect no-print" data-testid="drive-sync-bar" data-phase="reconnect">
         {notice ? <p className="drive-auth-notice" role="alert" data-testid="drive-auth-notice">{notice}</p> : null}
         <button className="drive-reconnect" type="button" data-testid="drive-reconnect" onClick={onReconnect}>
-          点击重新连接 Google Drive 读取最新存档
+          {t('driveReconnect')}
         </button>
       </div>
     )
@@ -30,22 +31,22 @@ export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, o
       <div className="drive-sync signed-out no-print" data-testid="drive-sync-bar" data-phase="signed-out">
         {notice ? <p className="drive-auth-notice" role="alert" data-testid="drive-auth-notice">{notice}</p> : null}
         <button className="btn" type="button" data-testid="drive-sign-in" onClick={onSignIn}>
-          登录 Google Drive 自动同步
+          {t('driveSignIn')}
         </button>
       </div>
     )
   }
 
-  const syncedLabel = `已同步到 Drive · ${syncedAt ? formatBackupTime(syncedAt) : ''}`
+  const syncedLabel = t('driveSynced', { time: syncedAt ? formatBackupTime(syncedAt) : '' })
   const label =
     phase === 'reading'
-      ? '正在从 Drive 读取…'
+      ? t('driveReading')
       : phase === 'syncing'
-        ? '正在同步到 Drive…'
+        ? t('driveSyncing')
         : phase === 'error'
-          ? '同步失败 · 点击重试'
+          ? t('driveError')
           : phase === 'conflict'
-            ? '本地与云端存档不一致'
+            ? t('driveConflict')
             : syncedLabel
   const tone = phase === 'error' ? 'error' : phase === 'synced' ? 'synced' : phase === 'conflict' ? 'conflict' : 'busy'
 
@@ -60,10 +61,10 @@ export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, o
       )}
       <span className="drive-sync-actions">
         <button className="btn" type="button" data-testid="drive-sync-now" onClick={onSync}>
-          立即同步
+          {t('driveSyncNow')}
         </button>
         <button className="btn" type="button" data-testid="drive-sign-out" onClick={onSignOut}>
-          退出
+          {t('driveSignOut')}
         </button>
       </span>
     </div>

@@ -8,6 +8,7 @@ import {
   adjacentScopeLabel,
 } from './geometry'
 import type { ClassProject, Conflict, Layout, Rule, SeatPos, Student } from './types'
+import { t } from '../i18n'
 
 export function invertAssignment(assignment: Record<string, string | null>): Map<string, string> {
   const map = new Map<string, string>()
@@ -21,9 +22,9 @@ export function studentById(students: Student[]): Map<string, Student> {
   return new Map(students.map((student) => [student.id, student]))
 }
 
-export function displayName(student: Student | undefined, fallback = '未知学生'): string {
-  if (!student) return fallback
-  return student.chineseName || student.englishName || student.seatNumber || fallback
+export function displayName(student: Student | undefined, fallback?: string): string {
+  if (!student) return fallback ?? t('unknownStudent')
+  return student.chineseName || student.englishName || student.seatNumber || fallback || t('unknownStudent')
 }
 
 function posOf(assignment: Record<string, string | null>, studentId: string): SeatPos | null {
@@ -48,7 +49,7 @@ function pairIds(rule: Rule): Array<[string, string]> {
 
 function formatRows(rows: number[]): string {
   const sorted = [...rows].sort((a, b) => a - b)
-  if (sorted.length === 0) return '未指定'
+  if (sorted.length === 0) return t('notSpecified')
   const ranges: string[] = []
   let start = sorted[0]
   let prev = sorted[0]
@@ -58,17 +59,17 @@ function formatRows(rows: number[]): string {
       prev = current
       continue
     }
-    ranges.push(start === prev ? `第${start}排` : `第${start}–${prev}排`)
+    ranges.push(start === prev ? t('rowLabel', { row: start }) : t('rowRange', { start, end: prev }))
     start = current
     prev = current
   }
-  return ranges.join('、')
+  return ranges.join(t('listSep'))
 }
 
 function formatCols(cols: number[]): string {
   const sorted = [...cols].sort((a, b) => a - b)
-  if (sorted.length === 0) return '未指定'
-  return sorted.map((col) => `第${col}列`).join('、')
+  if (sorted.length === 0) return t('notSpecified')
+  return sorted.map((col) => t('colLabel', { col })).join(t('listSep'))
 }
 
 function conflict(
@@ -111,7 +112,7 @@ export function detectConflicts(
           conflicts.push(
             conflict(
               rule,
-              `「${ruleTitle(rule)}」尚未完成：${missing} 还未入座`,
+              t('ruleIncomplete', { rule: ruleTitle(rule), name: missing }),
               [aId, bId],
               [aSeat ?? '', bSeat ?? ''],
               `${aId}-${bId}-unseated`,
@@ -124,7 +125,7 @@ export function detectConflicts(
           conflicts.push(
             conflict(
               rule,
-              `违反「必须同桌」：${aName} 未与 ${bName} 同桌`,
+              t('violateDeskMate', { a: aName, b: bName }),
               [aId, bId],
               [aSeat!, bSeat!],
               `${aId}-${bId}-desk`,
@@ -138,7 +139,7 @@ export function detectConflicts(
             conflicts.push(
               conflict(
                 rule,
-                `违反「必须相邻（${adjacentScopeLabel(scope)}）」：${aName} 与 ${bName} 不相邻`,
+                t('violateAdjacent', { scope: adjacentScopeLabel(scope), a: aName, b: bName }),
                 [aId, bId],
                 [aSeat!, bSeat!],
                 `${aId}-${bId}-adj`,
@@ -150,22 +151,24 @@ export function detectConflicts(
         if (rule.type === 'must_not_adjacent') {
           const scope = rule.notAdjacentScope ?? 'both'
           if (violatesNotAdjacent(aPos, bPos, layout, scope, Boolean(rule.includeDiagonal))) {
-            const relation = relationLabel(aPos, bPos, layout) ?? '相邻'
+            const relation = relationLabel(aPos, bPos, layout)
             const scopeText = notAdjacentScopeLabel(scope, Boolean(rule.includeDiagonal))
             const detail =
               relation === '前后相邻'
-                ? `与 ${bName} 前后相邻`
+                ? t('relFrontBack', { name: bName })
                 : relation === '同桌'
-                  ? `与 ${bName} 同桌`
+                  ? t('relDeskMate', { name: bName })
                   : relation === '隔走道左右'
-                    ? `与 ${bName} 隔走道左右相邻`
+                    ? t('relAcrossAisle', { name: bName })
                     : relation === '斜对角'
-                      ? `与 ${bName} 斜对角`
-                      : `与 ${bName} ${relation}`
+                      ? t('relDiagonal', { name: bName })
+                      : relation === '左右相邻'
+                        ? t('relLeftRight', { name: bName })
+                        : t('relAdjacent', { name: bName })
             conflicts.push(
               conflict(
                 rule,
-                `违反「不得相邻（${scopeText}）」：${detail}`,
+                t('violateNotAdjacent', { scope: scopeText, a: aName, detail }),
                 [aId, bId],
                 [aSeat!, bSeat!],
                 `${aId}-${bId}-not`,
@@ -191,8 +194,8 @@ export function detectConflicts(
           conflict(
             rule,
             pos
-              ? `违反「固定座位」：${name} 未坐在指定座位`
-              : `违反「固定座位」：${name} 尚未入座`,
+              ? t('violateFixedWrong', { name })
+              : t('violateFixedUnseated', { name }),
             [studentId],
             [seat ?? '', target],
             `${studentId}-fixed`,
@@ -208,8 +211,8 @@ export function detectConflicts(
           conflict(
             rule,
             pos
-              ? `不在指定排（${formatRows(rows)}）`
-              : `${name} 尚未入座，无法满足指定排（${formatRows(rows)}）`,
+              ? t('notInRows', { rows: formatRows(rows) })
+              : t('unseatedRows', { name, rows: formatRows(rows) }),
             [studentId],
             [seat ?? ''],
             `${studentId}-row`,
@@ -225,8 +228,8 @@ export function detectConflicts(
           conflict(
             rule,
             pos
-              ? `不在指定列（${formatCols(cols)}）`
-              : `${name} 尚未入座，无法满足指定列（${formatCols(cols)}）`,
+              ? t('notInCols', { cols: formatCols(cols) })
+              : t('unseatedCols', { name, cols: formatCols(cols) }),
             [studentId],
             [seat ?? ''],
             `${studentId}-col`,
@@ -242,7 +245,7 @@ export function detectConflicts(
       conflicts.push({
         id: `unseated:${student.id}`,
         ruleId: `unseated:${student.id}`,
-        message: `${displayName(student)} 尚未安排座位`,
+        message: t('studentUnseated', { name: displayName(student) }),
         studentIds: [student.id],
         seatIds: [],
       })
@@ -253,14 +256,14 @@ export function detectConflicts(
 }
 
 export function ruleTitle(rule: Rule): string {
-  if (rule.type === 'must_desk_mate') return '必须同桌'
-  if (rule.type === 'must_adjacent') return `必须相邻（${adjacentScopeLabel(rule.adjacentScope ?? 'both')}）`
+  if (rule.type === 'must_desk_mate') return t('typeDeskMate')
+  if (rule.type === 'must_adjacent') return t('adjacentWithScope', { scope: adjacentScopeLabel(rule.adjacentScope ?? 'both') })
   if (rule.type === 'must_not_adjacent') {
-    return `不得相邻（${notAdjacentScopeLabel(rule.notAdjacentScope ?? 'both', Boolean(rule.includeDiagonal))}）`
+    return t('notAdjacentWithScope', { scope: notAdjacentScopeLabel(rule.notAdjacentScope ?? 'both', Boolean(rule.includeDiagonal)) })
   }
-  if (rule.type === 'fixed_seat') return '固定座位'
-  if (rule.type === 'prefer_row') return '指定排'
-  return '指定列'
+  if (rule.type === 'fixed_seat') return t('typeFixedSeat')
+  if (rule.type === 'prefer_row') return t('typePreferRow')
+  return t('typePreferCol')
 }
 
 export function conflictsForSeat(conflicts: Conflict[], seatIdValue: string, studentId: string | null): Conflict[] {
@@ -290,13 +293,13 @@ export function ruleDetail(rule: Rule, names: Map<string, Student>, studentId: s
     .filter((id) => id !== studentId)
     .map((id) => displayName(names.get(id)))
   if (rule.type === 'must_desk_mate' || rule.type === 'must_adjacent' || rule.type === 'must_not_adjacent') {
-    return others.length ? others.join('、') : '未指定同学'
+    return others.length ? others.join(t('listSep')) : t('noStudentsSpecified')
   }
   if (rule.type === 'prefer_row') return formatRows(rule.rows ?? [])
   if (rule.type === 'prefer_col') return formatCols(rule.cols ?? [])
   if (rule.type === 'fixed_seat') {
     const pos = rule.seatId ? parseSeatId(rule.seatId) : null
-    return pos ? `第${pos.row}排第${pos.col}列` : '未指定座位'
+    return pos ? t('rowColLabel', { row: pos.row, col: pos.col }) : t('noSeatSpecified')
   }
   return ''
 }

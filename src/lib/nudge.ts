@@ -1,6 +1,7 @@
 import { detectConflicts } from './conflicts'
 import { isSeatEnabled, parseSeatId } from './geometry'
 import type { ClassProject } from './types'
+import { t } from '../i18n'
 
 export interface NudgeOutcome {
   changed: boolean
@@ -77,9 +78,9 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 
 function messageFor(before: number, after: number, moved: number, changed: boolean): string {
-  if (!changed) return before === 0 ? '' : '当前锁定或条件下无法继续微调消除冲突'
-  if (after === 0) return `微调完成：仅移动了 ${moved} 位学生，已消除全部冲突`
-  return `微调完成：移动了 ${moved} 位学生，冲突从 ${before} 条降至 ${after} 条`
+  if (!changed) return before === 0 ? '' : t('nudgeBlocked')
+  if (after === 0) return t('nudgeSolved', { moved })
+  return t('nudgeReduced', { moved, before, after })
 }
 
 /**

@@ -8,6 +8,7 @@ import { openTabChannel, withDriveLock, type SharedToken, type TabChannel } from
 import { saveStore } from './storage'
 import { track, trackRedirectLoginStart } from './analytics'
 import type { AppStore } from './types'
+import { t } from '../i18n'
 
 interface UseDriveSyncOptions {
   storeRef: { current: AppStore }
@@ -89,11 +90,11 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
       baselineRef.current = text
       setSyncedAt(new Date().toISOString())
       setPhase('synced')
-      callbacks.current.onToast('已从 Google Drive 读取最新存档')
+      callbacks.current.onToast(t('driveLoaded'))
       return true
     } catch {
       setPhase('error')
-      callbacks.current.onToast('云端存档无法读取')
+      callbacks.current.onToast(t('driveCloudUnreadable'))
       return false
     }
   }
@@ -195,14 +196,14 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
       callbacks.current.onMeta(markDriveSyncedThrough(metaRef.current, uploadedStampRef.current))
       setSyncedAt(nowIso)
       setPhase('synced')
-      callbacks.current.onToast('已在 Google Drive 建立专属存档并同步')
+      callbacks.current.onToast(t('driveCreated'))
     } else {
       // Re-check against the current local data in case the user edited while Drive was loading.
       try {
         result = decideLoadedCloud(result.fileId, result.text, metaRef.current, currentPayload().text)
       } catch {
         setPhase('error')
-        callbacks.current.onToast('云端存档无法读取')
+        callbacks.current.onToast(t('driveCloudUnreadable'))
         readyRef.current = false
         return
       }
@@ -230,7 +231,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
       if (!cancelled()) {
         readyRef.current = false
         setPhase('error')
-        callbacks.current.onToast('读取 Google Drive 失败，请重试。本机数据仍然保留。')
+        callbacks.current.onToast(t('driveReadFailed'))
       }
     }
   }
@@ -347,7 +348,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
       } catch {
         if (!trackedRedirect) track('login-start')
         track('login-fail')
-        callbacks.current.onToast('无法前往 Google 登录，请重试。本机数据仍然保留。')
+        callbacks.current.onToast(t('driveLoginNavigateFailed'))
         return 'failed'
       }
       return null
@@ -388,7 +389,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     } catch {
       readyRef.current = false
       setPhase('error')
-      callbacks.current.onToast('连接 Google Drive 失败，请重试。本机数据仍然保留。')
+      callbacks.current.onToast(t('driveConnectFailed'))
     }
     return null
   }

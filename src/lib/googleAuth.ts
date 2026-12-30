@@ -1,4 +1,5 @@
 import { GOOGLE_CLIENT_ID, DRIVE_SCOPE } from './driveConfig'
+import { t } from '../i18n'
 
 const GIS_SRC = 'https://accounts.google.com/gsi/client'
 
@@ -64,17 +65,17 @@ function oauth(): GoogleOauth | null {
 
 export function detectInAppBrowser(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent): string | null {
   const patterns: Array<[RegExp, string]> = [
-    [/MicroMessenger|wxwork/i, '微信'],
+    [/MicroMessenger|wxwork/i, 'inAppWechat'],
     [/WhatsApp/i, 'WhatsApp'],
     [/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger/i, 'Facebook / Messenger'],
     [/Instagram/i, 'Instagram'],
     [/\bLine\//i, 'LINE'],
     [/Telegram/i, 'Telegram'],
     [/musical_ly|BytedanceWebview|TikTok/i, 'TikTok'],
-    [/DingTalk|Lark|Feishu/i, '办公应用'],
-    [/Weibo/i, '微博'],
-    [/Android.*(?:;\s*wv\b|;\s*wv\))/i, '应用内'],
-    [/Snapchat|LinkedInApp|Twitter/i, '应用内'],
+    [/DingTalk|Lark|Feishu/i, 'inAppOffice'],
+    [/Weibo/i, 'inAppWeibo'],
+    [/Android.*(?:;\s*wv\b|;\s*wv\))/i, 'inAppGeneric'],
+    [/Snapchat|LinkedInApp|Twitter/i, 'inAppGeneric'],
   ]
   return patterns.find(([pattern]) => pattern.test(userAgent))?.[1] ?? null
 }
@@ -82,21 +83,21 @@ export function detectInAppBrowser(userAgent = typeof navigator === 'undefined' 
 export function driveAuthMessage(reason: DriveAuthFailure): string {
   switch (reason) {
     case 'unavailable':
-      return '无法加载 Google 登录，请检查网络后重试。本机数据仍然保留。'
+      return t('authUnavailable')
     case 'not_ready':
-      return 'Google 登录尚未加载完成，正在重新加载。请稍等片刻，再点一次「继续前往 Google 登录」。'
+      return t('authNotReady')
     case 'popup_blocked':
-      return '浏览器阻止了 Google 登录窗口。请允许此网站打开弹出式窗口，或用 Chrome、Safari 打开本网址后重试。'
+      return t('authPopupBlocked')
     case 'popup_closed':
     case 'cancelled':
-      return 'Google 登录窗口已关闭或登录已取消。本机数据仍然保留，你可以重试。'
+      return t('authPopupClosed')
     case 'timeout':
-      return '等待 Google 登录超时。请关闭 Google 登录窗口后重试，或改用 Chrome、Safari 打开。'
+      return t('authTimeout')
     case 'interaction':
     case 'denied':
-      return 'Google 登录未完成或未授权。本机数据仍然保留，你可以重试。'
+      return t('authNotAuthorized')
     default:
-      return 'Google 登录失败。本机数据仍然保留，请重试或改用其他浏览器。'
+      return t('authFailed')
   }
 }
 

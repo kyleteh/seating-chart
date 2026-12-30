@@ -203,7 +203,7 @@ describe('pre-login explanation', () => {
     await click('onboarding-drive')
     expect(el('drive-prelogin').textContent).toContain('连接 Google Drive 同步你的座位表')
     expect(el('drive-prelogin').textContent).toContain('kyleteh.github.io')
-    expect(el('drive-prelogin').querySelector('a')?.getAttribute('href')).toBe('https://kyleteh.github.io/seating-chart/privacy.html')
+    expect(el('drive-prelogin').querySelector('a')?.getAttribute('href')).toBe('https://kyleteh.github.io/seating-chart/privacy.html?lang=zh')
     expect(prompts).toEqual([])
 
     await click('drive-prelogin-cancel')
