@@ -51,7 +51,19 @@ export function isDriveDirty(meta: DriveMeta): boolean {
 }
 
 export function markDriveModified(meta: DriveMeta, now = new Date()): DriveMeta {
-  return { ...meta, lastModifiedAt: now.toISOString() }
+  // Keep a new edit dirty even if the cloud device's clock was ahead or the edit is in the same millisecond.
+  const synced = meta.lastExportedAt ? Date.parse(meta.lastExportedAt) : NaN
+  const time = !Number.isNaN(synced) && now.getTime() <= synced ? synced + 1 : now.getTime()
+  return { ...meta, lastModifiedAt: new Date(time).toISOString() }
+}
+
+/** Adopt a cloud archive while preserving the time that archive was actually saved. */
+export function markDriveCloudAdopted(cloudTime: string | null, now = new Date()): DriveMeta {
+  if (!cloudTime || Number.isNaN(new Date(cloudTime).getTime())) {
+    return { lastModifiedAt: null, lastExportedAt: now.toISOString() }
+  }
+  const stamp = new Date(cloudTime).toISOString()
+  return { lastModifiedAt: stamp, lastExportedAt: stamp }
 }
 
 export function markDriveExported(meta: DriveMeta, now = new Date()): DriveMeta {

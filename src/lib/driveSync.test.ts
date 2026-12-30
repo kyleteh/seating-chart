@@ -67,13 +67,14 @@ describe('Google Drive single-file sync', () => {
     expect(drive.calls.filter((call) => call.method === 'POST')).toHaveLength(1)
   })
 
-  it('reads the existing file when the cloud copy is newer', async () => {
+  it('automatically reads a newer cloud copy when local data is clean', async () => {
     const cloud = buildCloudPayload(store(), '2026-12-21T03:00:00.000Z', new Date('2026-12-21T03:00:00.000Z'))
     const drive = mockDrive({
       list: (query) => (query.includes('appProperties') ? { files: [{ id: 'file-1', appProperties: { app: 'seating-chart-editor', kind: 'main-backup' } }] } : { files: [] }),
       download: () => ({ status: 200, body: cloud.text }),
     })
-    const local = markDriveModified(emptyDriveMeta(), new Date('2026-12-21T02:00:00.000Z'))
+    const stamp = '2026-12-21T02:00:00.000Z'
+    const local = { lastModifiedAt: stamp, lastExportedAt: stamp }
     const result = await openCloudArchive({ request: drive.request, local, payload: '{}' })
     expect(result.kind).toBe('loaded')
     if (result.kind === 'loaded') {

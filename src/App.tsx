@@ -4,6 +4,9 @@ import { DimensionField } from './components/DimensionField'
 import { BackupConfirm } from './components/BackupConfirm'
 import { BackupPanel } from './components/BackupPanel'
 import { DriveConflictModal } from './components/DriveConflictModal'
+import { DriveAuthWaiting, DrivePreLoginModal } from './components/DrivePreLoginModal'
+import type { DriveAuthFailure } from './lib/googleAuth'
+import { countsOfStore, countsOfText } from './lib/archiveCompare'
 import { DriveOnboarding } from './components/DriveOnboarding'
 import { DriveSyncStrip } from './components/DriveSyncStrip'
 import { HoldingBench } from './components/HoldingBench'
@@ -17,7 +20,7 @@ import { applyBackup, parseBackupText, type BackupApplyMode, type ParsedBackup }
 import {
   hasUsedBefore,
   isDriveDirty,
-  markDriveImported,
+  markDriveCloudAdopted,
   markDriveModified,
   markHasUsedBefore,
   readDriveMeta,
@@ -107,6 +110,8 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [showOnboarding, setShowOnboarding] = useState(() => !hasUsedBefore(localStorage))
   const [driveMeta, setDriveMeta] = useState<DriveMeta>(() => readDriveMeta(localStorage))
+  const [preLogin, setPreLogin] = useState<'onboarding' | 'app' | null>(null)
+  const [loginError, setLoginError] = useState<DriveAuthFailure | null>(null)
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null)
   const storeRef = useRef(store)
   const metaRef = useRef(driveMeta)
@@ -142,12 +147,12 @@ export default function App() {
     setDriveMeta(next)
   }
 
-  const adoptCloudStore = (next: AppStore) => {
+  const adoptCloudStore = (next: AppStore, cloudTime: string | null) => {
     storeRef.current = next
     setStore(next)
     setPast([])
     setFuture([])
-    rememberDriveMeta(markDriveImported())
+    rememberDriveMeta(markDriveCloudAdopted(cloudTime))
     setSelectedSeat(null)
     setSelectedStudent(null)
   }
@@ -578,11 +583,11 @@ export default function App() {
         <DriveSyncStrip
           phase={drive.phase}
           syncedAt={drive.syncedAt}
-          onSignIn={() => void drive.signIn()}
+          onSignIn={() => setPreLogin('app')}
           onSync={drive.syncNow}
           onSignOut={drive.signOut}
           onRetry={drive.retry}
-          onReconnect={drive.reconnect}
+          onReconnect={() => setPreLogin('app')}
         />
       )}
 
@@ -1059,12 +1064,9 @@ export default function App() {
           event.target.value = ''
         }}
       />
-      {showOnboarding ? (
+      {showOnboarding && preLogin !== 'onboarding' && !(drive.authorizing && showOnboarding) ? (
         <DriveOnboarding
-          onConnectDrive={() => {
-            finishOnboarding()
-            void drive.signIn()
-          }}
+          onConnectDrive={() => setPreLogin('onboarding')}
           onStartSample={finishOnboarding}
           onImportLocal={() => {
             finishOnboarding()
@@ -1072,10 +1074,36 @@ export default function App() {
           }}
         />
       ) : null}
+      {preLogin ? (
+        <DrivePreLoginModal
+          fromOnboarding={preLogin === 'onboarding'}
+          error={loginError}
+          onContinue={() => {
+            const origin = preLogin
+            void drive.signIn().then((failure) => {
+              if (failure) {
+                setLoginError(failure)
+                setPreLogin(origin)
+              } else if (origin === 'onboarding') {
+                finishOnboarding()
+              }
+            })
+            setLoginError(null)
+            setPreLogin(null)
+          }}
+          onCancel={() => {
+            setLoginError(null)
+            setPreLogin(null)
+          }}
+        />
+      ) : null}
+      {drive.authorizing ? <DriveAuthWaiting onCancel={drive.cancelSignIn} /> : null}
       {drive.conflict ? (
         <DriveConflictModal
-          localTime={drive.conflict.localTime}
+          localTime={driveMeta.lastModifiedAt ?? drive.conflict.localTime}
           cloudTime={drive.conflict.cloudTime}
+          localCounts={countsOfStore(store)}
+          cloudCounts={countsOfText(drive.conflict.text)}
           onKeepLocal={drive.keepLocal}
           onUseCloud={drive.useCloud}
         />
@@ -1084,6 +1112,7 @@ export default function App() {
         <BackupConfirm
           pending={pendingBackup}
           lastModifiedAt={driveMeta.lastModifiedAt}
+          localCounts={countsOfStore(store)}
           onConfirm={confirmBackup}
           onCancel={() => setPendingBackup(null)}
         />

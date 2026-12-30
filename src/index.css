@@ -515,3 +515,36 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .site-footer a, .onboarding-legal a { color: #176b50; text-decoration: underline; text-underline-offset: 2px; }
 .onboarding-legal { margin: 16px 0 0; text-align: center; font-size: 13px; }
 @media print { .site-footer, .site-intro { display: none !important; } }
+
+.overlay.sync-overlay { z-index: 45; overflow-y: auto; }
+.modal.sync-modal { width: min(500px, 100%); max-height: calc(100dvh - 24px); overflow-wrap: anywhere; outline: none; }
+.sync-modal > p { margin: 0 0 12px; }
+.prelogin-points { display: grid; gap: 10px; margin: 16px 0 12px; }
+.prelogin-points > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.prelogin-points dt { margin: 0 0 3px; color: var(--teal-dark); font-weight: 700; }
+.prelogin-points dd { margin: 0; font-size: 15px; line-height: 1.6; }
+.prelogin-privacy a { color: #176b50; text-decoration: underline; text-underline-offset: 2px; }
+.sync-modal > .prelogin-return { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+.archive-cards { display: grid; gap: 8px; margin: 0 0 12px; }
+.archive-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.archive-card.newer { border-color: var(--teal); background: #f1f8f4; }
+.archive-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 15px; }
+.archive-badge { display: inline-flex; padding: 1px 9px; border-radius: 999px; background: var(--paper); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.archive-badge.newer { background: var(--teal); color: white; }
+.archive-counts { color: var(--muted); margin-top: 2px; }
+.backup-freshness.compare { background: #eef6f4; color: var(--teal-dark); }
+.backup-freshness.neutral { background: var(--paper); color: var(--ink); }
+.sync-modal .backup-actions .btn { flex: 1 1 auto; white-space: normal; padding: 6px 12px; }
+@media (max-width: 420px) {
+  .overlay.sync-overlay { padding: 10px; }
+  .modal.sync-modal { padding: 16px 14px; border-radius: 14px; }
+  .sync-modal h2 { font-size: 19px; line-height: 1.35; }
+}
+
+.prelogin-notice { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border: 1px solid #f0d48a; border-radius: 12px; background: var(--warn-bg); color: #70400b; font-size: 14px; line-height: 1.55; }
+.prelogin-notice.error { border-color: #efb7b1; background: var(--danger-bg); color: #8f1d14; }
+.copy-app-link { display: grid; gap: 6px; width: 100%; }
+.copy-app-link .btn { width: 100%; }
+.copy-app-link input { width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.copy-status:empty { display: none; }
+.linkish-prelogin { border: 0; background: transparent; color: var(--teal-dark); text-decoration: underline; padding: 4px; }

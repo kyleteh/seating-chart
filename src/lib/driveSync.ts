@@ -89,12 +89,21 @@ export function cloudClockFromText(text: string): CloudClock {
   }
 }
 
-export function decideCloudVsLocal(local: DriveMeta, cloud: CloudClock): CloudChoice {
-  if (!isDriveDirty(local)) return 'use-cloud'
-  const cloudTime = cloud.lastModifiedAt || cloud.exportedAt
-  const localTime = local.lastModifiedAt
-  if (!localTime || !cloudTime) return 'ask'
-  if (cloudTime >= localTime) return 'use-cloud'
+export function sameArchiveContent(a: string, b: string): boolean {
+  if (a === b) return true
+  try {
+    const content = (text: string) => {
+      const parsed = parseBackupText(text)
+      return JSON.stringify([parsed.classes, parsed.activeClassId, parsed.printStyle])
+    }
+    return content(a) === content(b)
+  } catch {
+    return false
+  }
+}
+
+export function decideCloudVsLocal(local: DriveMeta, identical = false): CloudChoice {
+  if (!isDriveDirty(local) || identical) return 'use-cloud'
   return 'ask'
 }
 
@@ -106,12 +115,19 @@ export function browserDriveRequest(getToken: () => string): DriveRequester {
   return async (request) => {
     const headers: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
     if (request.contentType) headers['Content-Type'] = request.contentType
-    const response = await fetch(request.url, {
-      method: request.method,
-      headers,
-      body: request.body,
-    })
-    return { status: response.status, body: await response.text() }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20000)
+    try {
+      const response = await fetch(request.url, {
+        method: request.method,
+        headers,
+        body: request.body,
+        signal: controller.signal,
+      })
+      return { status: response.status, body: await response.text() }
+    } finally {
+      clearTimeout(timer)
+    }
   }
 }
 
@@ -219,9 +235,9 @@ export async function pushCloudFile(
   return { fileId: await createCloudFile(request, payload), recreated: true }
 }
 
-function resultFromDownload(fileId: string, text: string, local: DriveMeta): OpenCloudResult {
+export function decideLoadedCloud(fileId: string, text: string, local: DriveMeta, localPayload: string): OpenCloudResult {
   const clock = cloudClockFromText(text)
-  if (decideCloudVsLocal(local, clock) === 'use-cloud') return { kind: 'loaded', fileId, text }
+  if (decideCloudVsLocal(local, sameArchiveContent(text, localPayload)) === 'use-cloud') return { kind: 'loaded', fileId, text }
   return {
     kind: 'conflict',
     fileId,
@@ -242,7 +258,7 @@ export async function openCloudArchive(args: {
     if (!fileId && args.cachedFileId) {
       try {
         const text = await downloadCloudFile(args.request, args.cachedFileId)
-        return resultFromDownload(args.cachedFileId, text, args.local)
+        return decideLoadedCloud(args.cachedFileId, text, args.local, args.payload)
       } catch (error) {
         if (!(error instanceof DriveStatusError) || error.status !== 404) throw error
       }
@@ -252,7 +268,7 @@ export async function openCloudArchive(args: {
       return { kind: 'created', fileId: created }
     }
     const text = await downloadCloudFile(args.request, fileId)
-    return resultFromDownload(fileId, text, args.local)
+    return decideLoadedCloud(fileId, text, args.local, args.payload)
   } catch (error) {
     if (error instanceof DriveStatusError) return { kind: 'error', message: error.message, status: error.status }
     return { kind: 'error', message: '连接 Google Drive 失败' }
@@ -273,6 +289,7 @@ export function createDriveWriteQueue(options: {
   debounceMs?: number
   schedule?: (fn: () => void, ms: number) => number
   cancel?: (id: number) => void
+  checkBeforeWrite?: (payload: string) => Promise<boolean>
   onSyncing?: () => void
   onSynced?: (modifiedAt: string, syncedAt: string) => void
   onError?: (error: unknown) => void
@@ -297,9 +314,15 @@ export function createDriveWriteQueue(options: {
 
   const pushLatest = async (): Promise<void> => {
     pending = false
-    const payload = options.getPayload()
+    let payload = options.getPayload()
     options.onSyncing?.()
     try {
+      if (options.checkBeforeWrite) {
+        const allowed = await options.checkBeforeWrite(payload.text)
+        if (!allowed) return
+        // Include edits made while checking the cloud archive.
+        payload = options.getPayload()
+      }
       const result = await pushCloudFile(options.request, options.getFileId(), payload.text)
       options.setFileId(result.fileId)
       options.onSynced?.(payload.modifiedAt, now().toISOString())

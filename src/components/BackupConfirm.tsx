@@ -1,38 +1,30 @@
-import { compareBackupFreshness, formatBackupClock } from '../lib/driveGuard'
 import type { BackupApplyMode, ParsedBackup } from '../lib/backup'
+import { compareArchiveTimes, countsOf, type ArchiveCounts } from '../lib/archiveCompare'
+import { ArchiveComparison } from './ArchiveComparison'
 
 interface BackupConfirmProps {
   pending: ParsedBackup
   lastModifiedAt: string | null
+  localCounts?: ArchiveCounts | null
   onConfirm: (mode: BackupApplyMode) => void
   onCancel: () => void
 }
 
-export function BackupConfirm({ pending, lastModifiedAt, onConfirm, onCancel }: BackupConfirmProps) {
-  const freshness = compareBackupFreshness(pending.preview.exportedAt, lastModifiedAt)
-  const sameMinute =
-    Boolean(pending.preview.exportedAt && lastModifiedAt) &&
-    formatBackupClock(pending.preview.exportedAt ?? '') === formatBackupClock(lastModifiedAt ?? '')
-  const fileClock = pending.preview.exportedAt ? formatBackupClock(pending.preview.exportedAt, sameMinute) : ''
-  const localClock = lastModifiedAt ? formatBackupClock(lastModifiedAt, sameMinute) : ''
+export function BackupConfirm({ pending, lastModifiedAt, localCounts, onConfirm, onCancel }: BackupConfirmProps) {
+  const fileTime = pending.preview.exportedAt
+  const { result, summary } = compareArchiveTimes(lastModifiedAt, fileTime)
+  const warning =
+    result === 'local' ? '注意：这份备份较旧，确定要用旧版覆盖吗？'
+    : result === 'unknown' ? `${summary}。请确认是不是想要的备份再读取。`
+    : result === 'equal' ? '两份时间相同，但内容仍可能不同，请确认后再读取。'
+    : '这份备份较新，可放心读取恢复'
 
   return (
     <div className="overlay" data-testid="backup-confirm">
-      <div className="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="backup-confirm-title">
+      <div className="modal backup-modal sync-modal" role="dialog" aria-modal="true" aria-labelledby="backup-confirm-title">
         <h2 id="backup-confirm-title">确认读取备份</h2>
-        {freshness === 'older' ? (
-          <p className="backup-freshness older" data-testid="backup-freshness">
-            注意：这份备份（{fileClock}）比当前页面（{localClock}）更旧，确定要用旧版覆盖吗？
-          </p>
-        ) : freshness === 'newer' ? (
-          <p className="backup-freshness newer" data-testid="backup-freshness">
-            这份备份较新{fileClock ? `（${fileClock}）` : ''}，可放心读取恢复
-          </p>
-        ) : (
-          <p className="backup-freshness older" data-testid="backup-freshness">
-            这份备份没有时间，请确认是不是最新的再读取
-          </p>
-        )}
+        <ArchiveComparison kind="file" localTime={lastModifiedAt} otherTime={fileTime} localCounts={localCounts} otherCounts={countsOf(pending.classes)} />
+        <p>{warning}</p>
         <p>
           {pending.preview.scope === 'all' ? '全部班级备份' : '单个班级备份'}
           {pending.preview.legacy ? '（旧版文件）' : ''}
@@ -40,7 +32,6 @@ export function BackupConfirm({ pending, lastModifiedAt, onConfirm, onCancel }: 
         <ul className="backup-preview">
           <li>班级：{pending.preview.classNames.join('、')}</li>
           <li>学生：{pending.preview.studentCount} 人</li>
-          <li>存档：{pending.preview.saveCount} 个</li>
         </ul>
         <div className="backup-actions">
           {pending.scope === 'all' ? (
