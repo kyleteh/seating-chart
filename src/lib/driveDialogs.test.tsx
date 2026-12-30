@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import App from '../App'
 import { detectInAppBrowser } from './googleAuth'
+import { DRIVE_TOKEN_KEY, OAUTH_STATE_KEY, beginRedirectLogin, setRedirectNavigatorForTests, consumeRedirectReturn, readDriveToken, storeDriveToken, usesRedirectLogin } from './safariAuth'
 import { compareArchiveTimes, formatArchiveTime } from './archiveCompare'
 import { buildCloudPayload, createDriveWriteQueue, openCloudArchive, type DriveHttpRequest } from './driveSync'
 import { serializeBackup } from './backup'
@@ -82,6 +83,7 @@ function setupGoogle() {
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
+  sessionStorage.clear()
   cloud = buildCloudPayload(makeStore('cloud'), T2).text
   requests = []
   prompts = []
@@ -128,11 +130,15 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-function seed(options: { connected?: boolean; dirty?: boolean; localTime?: string } = {}) {
+function seed(options: { connected?: boolean; dirty?: boolean; localTime?: string; noToken?: boolean } = {}) {
   const time = options.localTime ?? T1
   localStorage.setItem(STORAGE_KEY, JSON.stringify(makeStore('local')))
   localStorage.setItem(DRIVE_META_KEY, JSON.stringify({ lastModifiedAt: time, lastExportedAt: options.dirty ? null : time }))
-  if (options.connected) localStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify({ driveConnected: true, driveFileId: 'file-1' }))
+  if (options.connected) {
+    localStorage.setItem(DRIVE_SESSION_KEY, JSON.stringify({ driveConnected: true, driveFileId: 'file-1' }))
+    // A returning user in the same tab session still has a valid token.
+    if (!options.noToken) storeDriveToken('session-token', 3600)
+  }
 }
 
 async function settle() {
@@ -165,15 +171,16 @@ function localName(): string {
 }
 
 describe('reconnect explanation', () => {
-  it('asks before reconnecting when the silent refresh needs interaction', async () => {
+  it('asks before reconnecting, without contacting Google on page load', async () => {
     requireInteraction = true
-    seed({ connected: true })
+    seed({ connected: true, noToken: true })
     await mount()
-    expect(prompts).toEqual([''])
+    expect(prompts).toEqual([])
+    expect(el('drive-reconnect')).toBeTruthy()
     expect(container.querySelector('[data-testid="drive-prelogin"]')).toBeNull()
     await click('drive-reconnect')
     expect(el('drive-prelogin')).toBeTruthy()
-    expect(prompts).toEqual([''])
+    expect(prompts).toEqual([])
     await click('drive-prelogin-cancel')
     expect(el('drive-reconnect')).toBeTruthy()
   })
@@ -226,11 +233,11 @@ describe('pre-login explanation', () => {
     await act(async () => root?.unmount())
     root = null
 
-    seed({ connected: true })
+    seed({ connected: true, noToken: true })
     await mount()
-    expect(prompts).toEqual([''])
+    expect(prompts).toEqual([])
     expect(container.querySelector('[data-testid="drive-prelogin"]')).toBeNull()
-    expect(el('drive-sync-bar').dataset.phase).toBe('synced')
+    expect(el('drive-reconnect')).toBeTruthy()
   })
 })
 
@@ -411,7 +418,7 @@ describe('mobile Google login recovery', () => {
     await vi.advanceTimersByTimeAsync(180000)
     expect(await first).toEqual({ token: null, reason: 'timeout' })
     late?.()
-    expect(await fresh.requestDriveToken('select_account')).toEqual({ token: 'fresh' })
+    expect(await fresh.requestDriveToken('select_account')).toEqual({ token: 'fresh', expiresIn: 3600 })
   })
 
   it('preloads and initializes Google before the user opens the login dialog', async () => {
@@ -440,7 +447,7 @@ describe('mobile Google login recovery', () => {
     script!.dispatchEvent(new Event('load'))
     await Promise.resolve()
     expect(prompts).toEqual([])
-    expect(await fresh.requestDriveToken('select_account')).toEqual({ token: 'test-token' })
+    expect(await fresh.requestDriveToken('select_account')).toEqual({ token: 'test-token', expiresIn: 3600 })
     script?.remove()
   })
 
@@ -470,5 +477,131 @@ describe('mobile Google login recovery', () => {
     expect(writeText).toHaveBeenCalledWith(window.location.origin + window.location.pathname)
     expect(el('drive-copy-link').textContent).toBe('已复制链接')
     expect(prompts).toEqual([])
+  })
+})
+
+describe('Safari redirect login and returning users', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  const macSafari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15'
+  const chromeMac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+  const chromeAndroid = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+  const crios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.6099.119 Mobile/15E148 Safari/604.1'
+
+  it('uses redirect login on Safari and iOS browsers, and popups elsewhere', () => {
+    expect(usesRedirectLogin({ userAgent: iphone, platform: 'iPhone', maxTouchPoints: 5 })).toBe(true)
+    expect(usesRedirectLogin({ userAgent: crios, platform: 'iPhone', maxTouchPoints: 5 })).toBe(true)
+    expect(usesRedirectLogin({ userAgent: macSafari, platform: 'MacIntel', maxTouchPoints: 0 })).toBe(true)
+    expect(usesRedirectLogin({ userAgent: macSafari, platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true)
+    expect(usesRedirectLogin({ userAgent: chromeMac, platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false)
+    expect(usesRedirectLogin({ userAgent: chromeAndroid, platform: 'Linux armv8l', maxTouchPoints: 5 })).toBe(false)
+  })
+
+  it('builds the Google redirect URL and stores a random state', () => {
+    let target = ''
+    beginRedirectLogin((url) => { target = url })
+    const url = new URL(target)
+    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
+    expect(url.searchParams.get('response_type')).toBe('token')
+    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/drive.file')
+    expect(url.searchParams.get('redirect_uri')).toBe('https://kyleteh.github.io/seating-chart/')
+    expect(url.searchParams.get('client_id')).toBe('510038044970-m412d41ktj56klrb5etpvcoo2j0554ra.apps.googleusercontent.com')
+    const saved = JSON.parse(sessionStorage.getItem(OAUTH_STATE_KEY)!) as { state: string }
+    expect(saved.state.length).toBeGreaterThanOrEqual(32)
+    expect(url.searchParams.get('state')).toBe(saved.state)
+  })
+
+  function setHash(hash: string) {
+    window.history.replaceState(null, '', '/seating-chart/' + hash)
+  }
+
+  it('accepts a matching state, returns the token, and strips the fragment', () => {
+    sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ state: 'abc123', createdAt: Date.now() }))
+    setHash('#access_token=tok-1&expires_in=3599&state=abc123&token_type=Bearer')
+    expect(consumeRedirectReturn()).toEqual({ kind: 'token', token: 'tok-1', expiresIn: 3599 })
+    expect(window.location.hash).toBe('')
+    expect(sessionStorage.getItem(OAUTH_STATE_KEY)).toBeNull()
+  })
+
+  it('rejects a mismatched state and reports access_denied', () => {
+    sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ state: 'abc123', createdAt: Date.now() }))
+    setHash('#access_token=tok-1&state=other')
+    expect(consumeRedirectReturn().kind).toBe('state_mismatch')
+    expect(window.location.hash).toBe('')
+
+    sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ state: 'abc123', createdAt: Date.now() }))
+    setHash('#error=access_denied&state=abc123')
+    expect(consumeRedirectReturn().kind).toBe('denied')
+    expect(window.location.hash).toBe('')
+  })
+
+  it('reuses a stored token until it is close to expiry', () => {
+    storeDriveToken('tok', 3600, 1_000_000)
+    expect(readDriveToken(1_000_000)).toBe('tok')
+    expect(readDriveToken(1_000_000 + 3600_000)).toBeNull()
+    expect(sessionStorage.getItem(DRIVE_TOKEN_KEY)).toBeNull()
+  })
+
+  it('does not open Google on load for a returning connected user, and reconnects after the explanation', async () => {
+    seed({ connected: true, noToken: true })
+    await mount()
+    expect(prompts).toEqual([])
+    expect(el('drive-reconnect')).toBeTruthy()
+    expect(el('drive-sync-bar').textContent).not.toContain('正在从 Drive 读取')
+    await click('drive-reconnect')
+    expect(el('drive-prelogin')).toBeTruthy()
+    expect(prompts).toEqual([])
+    await click('drive-prelogin-continue')
+    expect(prompts).toEqual(['select_account'])
+    expect(el('drive-sync-bar').dataset.phase).toBe('synced')
+    expect(localName()).toBe('cloud')
+  })
+
+  it('reuses a valid session token to read Drive without opening Google', async () => {
+    seed({ connected: true })
+    storeDriveToken('saved-token', 3600)
+    await mount()
+    expect(prompts).toEqual([])
+    expect(el('drive-sync-bar').dataset.phase).toBe('synced')
+    expect(localName()).toBe('cloud')
+  })
+
+  it('continues Drive sync after Safari returns with a token', async () => {
+    seed({ connected: true })
+    sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ state: 'state-ok', createdAt: Date.now() }))
+    setHash('#access_token=redirect-token&expires_in=3600&state=state-ok')
+    await mount()
+    expect(window.location.hash).toBe('')
+    expect(prompts).toEqual([])
+    expect(el('drive-sync-bar').dataset.phase).toBe('synced')
+    expect(localName()).toBe('cloud')
+    expect(readDriveToken()).toBe('redirect-token')
+  })
+
+  it('shows a retry message when Safari returns access_denied', async () => {
+    seed()
+    sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ state: 'state-ok', createdAt: Date.now() }))
+    setHash('#error=access_denied&state=state-ok')
+    await mount()
+    expect(window.location.hash).toBe('')
+    expect(el('drive-auth-notice').textContent).toContain('取消了 Google 登录')
+    expect(prompts).toEqual([])
+  })
+
+  it('redirects Safari instead of opening a popup after the explanation', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(iphone)
+    let target = ''
+    const assign = vi.fn((url: string) => { target = url })
+    setRedirectNavigatorForTests(assign)
+    seed()
+    await mount()
+    await click('drive-sign-in')
+    expect(el('drive-prelogin')).toBeTruthy()
+    await click('drive-prelogin-continue')
+    expect(prompts).toEqual([])
+    expect(assign).toHaveBeenCalledTimes(1)
+    setRedirectNavigatorForTests(null)
+    const url = new URL(target)
+    expect(url.searchParams.get('redirect_uri')).toBe('https://kyleteh.github.io/seating-chart/')
+    expect(url.searchParams.get('response_type')).toBe('token')
   })
 })

@@ -10,12 +10,14 @@ interface DriveSyncStripProps {
   onSignOut: () => void
   onRetry: () => void
   onReconnect: () => void
+  notice?: string | null
 }
 
-export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, onRetry, onReconnect }: DriveSyncStripProps) {
+export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, onRetry, onReconnect, notice }: DriveSyncStripProps) {
   if (phase === 'reconnect') {
     return (
-      <div className="drive-sync reconnect no-print" data-testid="drive-sync-bar">
+      <div className="drive-sync reconnect no-print" data-testid="drive-sync-bar" data-phase="reconnect">
+        {notice ? <p className="drive-auth-notice" role="alert" data-testid="drive-auth-notice">{notice}</p> : null}
         <button className="drive-reconnect" type="button" data-testid="drive-reconnect" onClick={onReconnect}>
           点击重新连接 Google Drive 读取最新存档
         </button>
@@ -25,7 +27,8 @@ export function DriveSyncStrip({ phase, syncedAt, onSignIn, onSync, onSignOut, o
 
   if (phase === 'signed-out') {
     return (
-      <div className="drive-sync signed-out no-print" data-testid="drive-sync-bar">
+      <div className="drive-sync signed-out no-print" data-testid="drive-sync-bar" data-phase="signed-out">
+        {notice ? <p className="drive-auth-notice" role="alert" data-testid="drive-auth-notice">{notice}</p> : null}
         <button className="btn" type="button" data-testid="drive-sign-in" onClick={onSignIn}>
           登录 Google Drive 自动同步
         </button>

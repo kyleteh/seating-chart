@@ -588,6 +588,7 @@ export default function App() {
           onSignOut={drive.signOut}
           onRetry={drive.retry}
           onReconnect={() => setPreLogin('app')}
+          notice={drive.authNotice}
         />
       )}
 

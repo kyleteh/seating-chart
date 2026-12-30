@@ -548,3 +548,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .copy-app-link input { width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
 .copy-status:empty { display: none; }
 .linkish-prelogin { border: 0; background: transparent; color: var(--teal-dark); text-decoration: underline; padding: 4px; }
+
+.drive-sync.reconnect, .drive-sync.signed-out { flex-wrap: wrap; }
+.drive-auth-notice { flex: 1 0 100%; margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: #70400b; font-size: 13px; font-weight: 600; line-height: 1.5; }

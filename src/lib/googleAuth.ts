@@ -4,6 +4,7 @@ const GIS_SRC = 'https://accounts.google.com/gsi/client'
 
 interface TokenResponse {
   access_token?: string
+  expires_in?: number | string
   error?: string
 }
 
@@ -39,7 +40,7 @@ export type DriveAuthFailure =
   | 'failed'
 
 export type DriveTokenResult =
-  | { token: string }
+  | { token: string; expiresIn?: number }
   | { token: null; reason: DriveAuthFailure }
 
 interface Attempt {
@@ -110,7 +111,10 @@ function ensureClient(): ClientEntry | null {
     callback: (response) => {
       const attempt = entry.attempt
       if (!attempt) return
-      if (response?.access_token) attempt.finish({ token: response.access_token })
+      if (response?.access_token) {
+        const expiresIn = Number(response.expires_in)
+        attempt.finish({ token: response.access_token, expiresIn: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600 })
+      }
       else if (response?.error === 'interaction_required' || attempt.prompt === '') attempt.finish({ token: null, reason: 'interaction' })
       else attempt.finish({ token: null, reason: 'denied' })
     },

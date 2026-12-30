@@ -30,11 +30,16 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <li><code>classroom-seating-chart-v1</code>：班级、学生及座位表数据。</li>
 <li><code>classroom-seating-chart-has-used</code>：记录你是否已打开过欢迎对话框。</li>
 <li><code>classroom-seating-chart-drive-meta</code>：最后修改时间和最后同步或导出时间。</li>
-<li><code>classroom-seating-chart-drive-session</code>：是否连接了 Google Drive，以及云端存档的文件 ID。访问令牌只保存在当前页面的内存中。</li>
+<li><code>classroom-seating-chart-drive-session</code>：是否连接了 Google Drive，以及云端存档的文件 ID。</li>
+</ul>
+<p>应用还使用以下浏览器会话存储（sessionStorage）项目，关闭该标签页后会被清除：</p>
+<ul>
+<li><code>classroom-seating-chart-drive-token</code>：Google 访问令牌及其过期时间。保存在这里是为了在同一标签页刷新或从 Google 登录页返回后，不必再次登录就能继续同步。点击「退出」会删除它。</li>
+<li><code>classroom-seating-chart-oauth-state</code>：在 Safari 中使用整页跳转登录时，用于核对 Google 返回结果的随机值。返回后立即删除。</li>
 </ul>
 
 <h2>2. Google 用户数据的访问与使用</h2>
-<p>当你选择连接 Google Drive，或之前连接过的应用尝试重新连接时，应用通过 Google Identity Services 请求访问权限。应用只请求一项权限：</p>
+<p>当你选择连接 Google Drive，或点击重新连接时，应用请求访问权限。在 Safari（包括 iPhone、iPad 和 Mac）中，页面会整页跳转到 Google 登录页，完成后带着访问令牌返回本页；其他浏览器使用 Google Identity Services 的登录窗口。打开页面时不会自动弹出 Google 登录。应用只请求一项权限：</p>
 <p><code>https://www.googleapis.com/auth/drive.file</code></p>
 <p>此权限允许应用查看、创建和修改由本应用创建或你通过 Google 的相关功能交给本应用使用的特定 Drive 文件。应用不会请求访问你的整个 Google Drive，也不会请求 Gmail、Google 联系人或 Google 个人资料权限，也不会获取你的 Google 密码。</p>
 <p>授权后，你的浏览器直接使用访问令牌查找本应用的存档。如果找不到，应用会把当前数据保存为一个新文件；如果找到，应用会读取该文件，并根据情况载入浏览器，或在本地与云端数据不一致时让你选择保留哪个版本。连接期间，修改会自动同步到 Google Drive，你也可以手动同步。</p>
@@ -74,9 +79,9 @@ p,li{overflow-wrap:anywhere}a{color:#176b50;text-underline-offset:3px}code{backg
 <section id="english" lang="en">
 <h2>Privacy Policy (English)</h2>
 <p class="meta">Effective date: 2026-12-29</p>
-<p>This policy applies to 班级座位表编排器 (Classroom Seating Chart Editor) at <a href="https://kyleteh.github.io/seating-chart/">https://kyleteh.github.io/seating-chart/</a>. The app stores the class and seating data you enter or import, including student names and numbers, seating rules, layouts, snapshots, and print settings, in your browser's localStorage. You can use the app without signing in. Local storage also records whether you have seen the welcome dialog, modification and sync timestamps, and whether Google Drive is connected together with the saved file's ID.</p>
+<p>This policy applies to 班级座位表编排器 (Classroom Seating Chart Editor) at <a href="https://kyleteh.github.io/seating-chart/">https://kyleteh.github.io/seating-chart/</a>. The app stores the class and seating data you enter or import, including student names and numbers, seating rules, layouts, snapshots, and print settings, in your browser's localStorage. You can use the app without signing in. Local storage also records whether you have seen the welcome dialog, modification and sync timestamps, and whether Google Drive is connected together with the saved file's ID. The app also uses sessionStorage, which is cleared when the tab is closed, to keep the Google access token and its expiry time (<code>classroom-seating-chart-drive-token</code>) so syncing can continue after a reload or after returning from Google sign-in in the same tab, and to keep a random <code>classroom-seating-chart-oauth-state</code> value that verifies the sign-in result when Safari uses full-page redirect sign-in. Signing out deletes the stored token.</p>
 <h3>Google user data</h3>
-<p>When you connect Google Drive, or when the app reconnects after a previous connection, it requests only <code>https://www.googleapis.com/auth/drive.file</code>. This scope permits access to specific Drive files created by the app or opened with it. The app does not request access to your entire Drive, Gmail, contacts, or Google profile. Your browser uses the access token, which is kept only in page memory, to find, create, read, and update <code>班级座位表编排器_云端存档.json</code> in your own Google Drive. That file contains your seating data, sync timestamps, and metadata identifying the app's backup. Changes sync automatically while connected. The app does not change the file's sharing permissions.</p>
+<p>When you connect Google Drive, or tap to reconnect, it requests only <code>https://www.googleapis.com/auth/drive.file</code>. This scope permits access to specific Drive files created by the app or opened with it. The app does not request access to your entire Drive, Gmail, contacts, or Google profile. Your browser uses the access token to find, create, read, and update <code>班级座位表编排器_云端存档.json</code> in your own Google Drive. That file contains your seating data, sync timestamps, and metadata identifying the app's backup. Changes sync automatically while connected. The app does not change the file's sharing permissions.</p>
 <h3>Sharing and third parties</h3>
 <p>The app runs in your browser and has no backend server of its own. The developer does not receive your seating data or Google user data, sell it, or use it for advertising. The app connects directly to Google for sign-in and Drive storage and loads fonts from Google Fonts. GitHub hosts the website. These providers receive standard connection information such as IP addresses. Files you export or share are handled according to where you send them.</p>
 <h3>Limited Use</h3>

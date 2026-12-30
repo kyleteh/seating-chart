@@ -3,6 +3,8 @@ import type { DriveStripPhase } from '../components/DriveSyncStrip'
 import { browserDriveRequest, buildCloudPayload, cloudClockFromText, createDriveWriteQueue, decideLoadedCloud, downloadCloudFile, DriveStatusError, openCloudArchive, readDriveSession, sameArchiveContent, storeFromCloudText, writeDriveSession, type DriveSession, type DriveWriteQueue, type OpenCloudResult } from './driveSync'
 import { isDriveDirty, markDriveSyncedThrough, type DriveMeta } from './driveGuard'
 import { cancelDriveSignIn, loadGoogleIdentity, requestDriveToken, revokeDriveToken, type DriveAuthFailure } from './googleAuth'
+import { beginRedirectLogin, clearDriveToken, consumeRedirectReturn, readDriveToken, redirectReturnMessage, storeDriveToken, usesRedirectLogin } from './safariAuth'
+import { saveStore } from './storage'
 import type { AppStore } from './types'
 
 interface UseDriveSyncOptions {
@@ -60,6 +62,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
   const [syncedAt, setSyncedAt] = useState<string | null>(null)
   const [conflict, setConflict] = useState<DriveConflictState | null>(null)
   const [authorizing, setAuthorizing] = useState(false)
+  const [authNotice, setAuthNotice] = useState<string | null>(null)
   const authorizingRef = useRef(false)
 
   const persist = (session: DriveSession) => {
@@ -155,6 +158,8 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
           if (session !== sessionRef.current) return
           const status = typeof error === 'object' && error && 'status' in error ? Number((error as { status?: number }).status) : 0
           if (status === 401 || status === 403) {
+            clearDriveToken()
+            tokenRef.current = null
             readyRef.current = false
             setPhase('reconnect')
             return
@@ -170,7 +175,11 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     if (cancelled()) return
     let result = initialResult
     if (result.kind === 'error') {
-      if (result.status === 401 || result.status === 403) setPhase('reconnect')
+      if (result.status === 401 || result.status === 403) {
+        clearDriveToken()
+        tokenRef.current = null
+        setPhase('reconnect')
+      }
       else setPhase('error')
       return
     }
@@ -253,18 +262,33 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
   }, [])
 
   useEffect(() => {
-    if (!initial.driveConnected) return
     let cancelled = false
-    void (async () => {
-      const token = await requestDriveToken('')
-      if (cancelled) return
-      if (!token.token) {
-        setPhase('reconnect')
-        return
+    // Never call Google's token client on page load: it has no truly silent mode and can open a login popup.
+    const returned = consumeRedirectReturn()
+    if (returned.kind === 'token') {
+      storeDriveToken(returned.token, returned.expiresIn)
+      tokenRef.current = returned.token
+      persist({ driveConnected: true, driveFileId: fileIdRef.current })
+      void pullRef.current(() => cancelled)
+      return () => {
+        cancelled = true
       }
-      tokenRef.current = token.token
-      await pullRef.current(() => cancelled)
-    })()
+    }
+    if (returned.kind !== 'none') {
+      const message = redirectReturnMessage(returned)
+      setAuthNotice(message)
+      if (message) callbacks.current.onToast(message)
+      setPhase(initial.driveConnected ? 'reconnect' : 'signed-out')
+      return
+    }
+    if (!initial.driveConnected) return
+    const saved = readDriveToken()
+    if (!saved) {
+      setPhase('reconnect')
+      return
+    }
+    tokenRef.current = saved
+    void pullRef.current(() => cancelled)
     return () => {
       cancelled = true
     }
@@ -283,6 +307,19 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
 
   const signIn = async (): Promise<DriveAuthFailure | null> => {
     if (authorizingRef.current) return null
+    setAuthNotice(null)
+    if (usesRedirectLogin()) {
+      try {
+        // Persist the latest local data before leaving the page.
+        saveStore(storeRef.current)
+        beginRedirectLogin()
+        setPhase('reading')
+      } catch {
+        callbacks.current.onToast('无法前往 Google 登录，请重试。本机数据仍然保留。')
+        return 'failed'
+      }
+      return null
+    }
     authorizingRef.current = true
     setAuthorizing(true)
     let tokenPromise: ReturnType<typeof requestDriveToken>
@@ -306,6 +343,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
       return token.reason
     }
     tokenRef.current = token.token
+    storeDriveToken(token.token, token.expiresIn ?? 3600)
     try {
       persist({ driveConnected: true, driveFileId: fileIdRef.current })
       conflictRef.current = null
@@ -321,6 +359,8 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
 
   const signOut = () => {
     const token = tokenRef.current
+    clearDriveToken()
+    setAuthNotice(null)
     sessionRef.current += 1
     tokenRef.current = null
     queueRef.current = null
@@ -372,6 +412,7 @@ export function useDriveSync({ storeRef, metaRef, onCloudStore, onMeta, onToast 
     signIn,
     signOut,
     authorizing,
+    authNotice,
     cancelSignIn: cancelDriveSignIn,
     syncNow: manualSync,
     retry: manualSync,
