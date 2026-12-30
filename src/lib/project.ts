@@ -253,6 +253,25 @@ export function restoreClassSnapshot(project: ClassProject, snapshotId: string):
   return syncAssignmentToLayout(next)
 }
 
+export function overwriteClassSnapshot(project: ClassProject, snapshotId: string, savedAt = new Date().toISOString()): ClassProject {
+  if (!project.snapshots.some((item) => item.id === snapshotId)) return project
+  const next = cloneProject(project)
+  next.snapshots = next.snapshots.map((item) => {
+    if (item.id !== snapshotId) return item
+    return {
+      id: item.id,
+      name: item.name,
+      createdAt: savedAt,
+      assignment: { ...project.assignment },
+      lockedSeatIds: [...project.lockedSeatIds],
+      layout: structuredClone(project.layout),
+      rules: structuredClone(project.rules),
+    }
+  })
+  next.activeSnapshotId = snapshotId
+  return next
+}
+
 export function renameClassSnapshot(project: ClassProject, snapshotId: string, name: string): ClassProject {
   const next = cloneProject(project)
   next.snapshots = next.snapshots.map((item) => (item.id === snapshotId ? { ...item, name } : item))

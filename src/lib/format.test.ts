@@ -87,4 +87,19 @@ describe('formatEnglishNameForSeat', () => {
     expect(result.fontSizePx).toBe(14)
     expect(result.wrapped).toBe(true)
   })
+
+  it('wraps or shrinks a long print line so every letter stays inside the cell', () => {
+    for (const name of ['CHONG YI XUAN VALERIE', 'WONG KAH HOE NICHOLAS']) {
+      const result = formatEnglishNameForSeat(name, {
+        maxWidthPx: 90,
+        fontSizePx: 16,
+        minFontSizePx: 8,
+        allowShrink: true,
+        extraWrap: true,
+        measureText: measure,
+      })
+      expect(result.lines.join('')).toContain(name.split(' ').at(-1) ?? '')
+      for (const line of result.lines) expect(measure(line, result.fontSizePx)).toBeLessThanOrEqual(90)
+    }
+  })
 })

@@ -5,6 +5,8 @@ export interface EnglishNameFormatOptions {
   fontFamily?: string
   measureText?: (text: string, fontSizePx: number) => number
   allowShrink?: boolean
+  /** Break a still-too-wide line onto more lines, then shrink any leftover word. */
+  extraWrap?: boolean
 }
 
 export interface EnglishNameSeatFormat {
@@ -121,16 +123,40 @@ export function formatEnglishNameForSeat(
   }
 
   const { surname, givenName } = splitEnglishName(cleaned)
-  const lines = givenName ? [surname, givenName] : [surname]
+  const baseLines = givenName ? [surname, givenName] : [surname]
+  const wrapWords = (text: string, size: number): string[] => {
+    const words = text.split(' ').filter(Boolean)
+    const wrapped: string[] = []
+    let current = ''
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word
+      if (!current || measure(candidate, size) <= options.maxWidthPx) current = candidate
+      else {
+        wrapped.push(current)
+        current = word
+      }
+    }
+    if (current) wrapped.push(current)
+    return wrapped
+  }
   let size = fontSizePx
-  if (options.allowShrink === false) return { lines, fontSizePx: size, wrapped: lines.length > 1 }
+  let lines = options.extraWrap ? baseLines.flatMap((line) => wrapWords(line, size)) : baseLines
+  if (options.allowShrink === false && !options.extraWrap) return { lines, fontSizePx: size, wrapped: lines.length > 1 }
+  const refill = () => {
+    lines = options.extraWrap ? baseLines.flatMap((line) => wrapWords(line, size)) : baseLines
+  }
+  if (options.allowShrink === false) {
+    return { lines, fontSizePx: size, wrapped: lines.length > 1 }
+  }
   const floor = Math.min(minFontSizePx, 8)
   const widest = () => Math.max(...lines.map((line) => measure(line, size)))
   while (size > minFontSizePx && widest() > options.maxWidthPx) {
     size = Math.max(minFontSizePx, Number((size - 0.5).toFixed(1)))
+    refill()
   }
   while (size > floor && widest() > options.maxWidthPx) {
     size = Math.max(floor, Number((size - 0.5).toFixed(1)))
+    refill()
   }
   return { lines, fontSizePx: size, wrapped: lines.length > 1 }
 }

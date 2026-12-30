@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import { Fragment, type MouseEvent } from 'react'
 import { columnGroups, displayRows, isSeatEnabled, seatId } from '../lib/geometry'
 import { fitPrintMetrics } from '../lib/printLayout'
 import {
@@ -114,8 +114,8 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
         {rows.map((row) => (
           <div className="print-row" key={row}>
             {groups.map((group, groupIndex) => (
-              <div className="print-group-wrap" key={`${row}-${group.join('-')}`}>
-                <div className="print-desk">
+              <Fragment key={`${row}-${group.join('-')}`}>
+                <div className="print-desk" style={{ flex: group.length }}>
                   {group.map((col) => {
                     const id = seatId(row, col)
                     const enabled = isSeatEnabled(project.layout, row, col)
@@ -155,8 +155,9 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
                                   name={student.englishName}
                                   className="print-en"
                                   fontSizePx={style.englishSize}
-                                  minFontSizePx={style.englishSize}
-                                  allowShrink={false}
+                                  minFontSizePx={Math.max(7, Math.round(style.englishSize * 0.55))}
+                                  allowShrink
+                                  extraWrap
                                   fontFamily={englishFamily}
                                 />
                               </div>
@@ -175,7 +176,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
                     onClick={select('aisle')}
                   />
                 ) : null}
-              </div>
+              </Fragment>
             ))}
           </div>
         ))}

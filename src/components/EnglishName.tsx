@@ -7,6 +7,7 @@ interface Props {
   fontSizePx?: number
   minFontSizePx?: number
   allowShrink?: boolean
+  extraWrap?: boolean
   fontFamily?: string
 }
 
@@ -16,6 +17,7 @@ export function EnglishName({
   fontSizePx = 10,
   minFontSizePx = 8,
   allowShrink = true,
+  extraWrap = false,
   fontFamily,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null)
@@ -37,6 +39,7 @@ export function EnglishName({
           minFontSizePx,
           fontFamily: family,
           allowShrink,
+          extraWrap,
         }),
       )
     }
@@ -46,7 +49,7 @@ export function EnglishName({
     observer.observe(node)
     void document.fonts?.ready.then(apply)
     return () => observer.disconnect()
-  }, [name, fontSizePx, minFontSizePx, allowShrink, fontFamily])
+  }, [name, fontSizePx, minFontSizePx, allowShrink, extraWrap, fontFamily])
 
   if (!formatted.lines.length) return null
   return (

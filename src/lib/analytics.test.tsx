@@ -172,6 +172,7 @@ describe('analytics in the app', () => {
     expect(scripts()[0].getAttribute('data-goatcounter')).toBe('https://seating-chart.goatcounter.com/count')
     expect(sessionStorage.getItem('classroom-seating-chart-drive-token')).toContain('private-redirect-token')
 
+    await click('class-switcher')
     await click('new-class')
     expect(sent).toEqual([])
     await loadScript()
@@ -278,6 +279,7 @@ describe('analytics in the app', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await settle()
+    await click('class-switcher')
     await click('new-class')
 
     expect(events()).toEqual(expect.arrayContaining([
@@ -294,6 +296,7 @@ describe('analytics in the app', () => {
   it('does not load analytics outside the production host', async () => {
     setUrl('http://localhost:5173/seating-chart/?test=1')
     await mount()
+    await click('class-switcher')
     await click('new-class')
     expect(scripts()).toHaveLength(0)
     expect(sent).toEqual([])
@@ -307,9 +310,11 @@ describe('analytics in the app', () => {
 
   it('keeps the app working when the analytics script is blocked', async () => {
     await mount()
+    await click('class-switcher')
     await click('new-class')
     await act(async () => { scripts()[0].dispatchEvent(new Event('error')) })
     expect(scripts()).toHaveLength(0)
+    await click('class-switcher')
     await click('new-class')
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as AppStore
     expect(stored.classes).toHaveLength(3)

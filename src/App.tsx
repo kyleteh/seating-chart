@@ -15,6 +15,8 @@ import { PrintSheet } from './components/PrintSheet'
 import { RulesPanel } from './components/RulesPanel'
 import { SeatingGrid } from './components/SeatingGrid'
 import { StudentRuleInspector } from './components/StudentRuleInspector'
+import { removeClass } from './lib/classes'
+import { deleteClassConfirmCopy, snapshotConfirmCopy, type SnapshotConfirmAction } from './lib/confirmCopy'
 import { detectConflicts, ruleTitle, studentById } from './lib/conflicts'
 import { applyBackup, parseBackupText, type BackupApplyMode, type ParsedBackup } from './lib/backup'
 import {
@@ -47,6 +49,7 @@ import {
   moveStudentToBench,
   placeStudent,
   deleteClassSnapshot,
+  overwriteClassSnapshot,
   removeRule,
   renameClassSnapshot,
   restoreClassSnapshot,
@@ -105,6 +108,10 @@ export default function App() {
   const [printRegion, setPrintRegion] = useState<PrintRegion | null>(null)
   const [printPickerAt, setPrintPickerAt] = useState<{ x: number; y: number } | null>(null)
   const [saveLabel, setSaveLabel] = useState('')
+  const [snapshotPrompt, setSnapshotPrompt] = useState<{ action: SnapshotConfirmAction; id: string; name: string } | null>(null)
+  const [deleteClassId, setDeleteClassId] = useState<string | null>(null)
+  const [deleteClassArmed, setDeleteClassArmed] = useState(false)
+  const [classMenuOpen, setClassMenuOpen] = useState(false)
   const layoutMode = pageTab === 'layout'
   const [toast, setToast] = useState('')
   const [rosterPaste, setRosterPaste] = useState('')
@@ -275,6 +282,7 @@ export default function App() {
         redo()
       }
       if (event.key === 'Escape') {
+        setClassMenuOpen(false)
         setSelectedSeat(null)
         setSelectedStudent(null)
         setPendingRule(null)
@@ -496,6 +504,15 @@ export default function App() {
     track('snapshot-save')
   }
 
+  const confirmSnapshot = () => {
+    if (!snapshotPrompt) return
+    const { action, id, name } = snapshotPrompt
+    setSnapshotPrompt(null)
+    if (action === 'overwrite') updateProject(overwriteClassSnapshot(project, id), `已覆盖存档「${name}」`, true)
+    else if (action === 'restore') updateProject(restoreClassSnapshot(project, id), '已恢复该存档')
+    else updateProject(deleteClassSnapshot(project, id), '已删除存档')
+  }
+
   const runNudge = () => {
     const outcome = nudgeSeating(project)
     if (!outcome.changed) {
@@ -512,6 +529,11 @@ export default function App() {
     if (selectedStudent) setSelectedSeat(findStudentSeat(next, selectedStudent))
   }
 
+  const snapshotCopy = snapshotPrompt ? snapshotConfirmCopy(snapshotPrompt.action, snapshotPrompt.name) : null
+  const deleteTarget = store.classes.find((item) => item.id === deleteClassId) ?? null
+  const deleteClassCopy = deleteTarget
+    ? deleteClassConfirmCopy(deleteTarget.className, deleteTarget.students.length, deleteTarget.snapshots.length)
+    : null
   const selected = selectedStudent ? names.get(selectedStudent) : undefined
   const filteredStudents = project.students.filter((student) => {
     const q = search.trim().toLowerCase()
@@ -519,13 +541,57 @@ export default function App() {
     return `${student.seatNumber} ${student.chineseName} ${student.englishName}`.toLowerCase().includes(q)
   })
 
-  const deleteActiveClass = () => {
-    if (store.classes.length <= 1) {
+  const switchClass = (classId: string) => {
+    setClassMenuOpen(false)
+    if (classId === store.activeClassId) return
+    commit({ ...store, activeClassId: classId })
+    setSelectedSeat(null)
+    setSelectedStudent(null)
+    setSaveLabel('')
+  }
+
+  const createClass = () => {
+    setClassMenuOpen(false)
+    const created = createEmptyClass(`班级 ${store.classes.length + 1}`)
+    commit({ ...store, classes: [...store.classes, created], activeClassId: created.id }, '已新建班级', true)
+    setSelectedSeat(null)
+    setSelectedStudent(null)
+    setSaveLabel('')
+    track('class-create')
+  }
+
+  const askDeleteClass = (classId: string) => {
+    if (store.classes.length <= 1) return
+    setClassMenuOpen(false)
+    setDeleteClassArmed(false)
+    setDeleteClassId(classId)
+  }
+
+  const closeDeleteClass = () => {
+    setDeleteClassId(null)
+    setDeleteClassArmed(false)
+  }
+
+  const confirmDeleteClass = () => {
+    if (!deleteClassArmed || !deleteClassId) return
+    const target = store.classes.find((item) => item.id === deleteClassId)
+    const next = removeClass(store, deleteClassId)
+    if (!next || !target) {
       setToast('至少保留一个班级')
+      closeDeleteClass()
       return
     }
-    const classes = store.classes.filter((item) => item.id !== store.activeClassId)
-    commit({ ...store, classes, activeClassId: classes[0].id }, '已删除班级')
+    storeRef.current = next
+    setPast([])
+    setFuture([])
+    setStore(next)
+    if (target.id === project.id) {
+      setSelectedSeat(null)
+      setSelectedStudent(null)
+    }
+    closeDeleteClass()
+    afterLocalEdit(true)
+    setToast(`已删除班级「${target.className}」`)
   }
 
   const generateAndShowChart = () => {
@@ -542,6 +608,7 @@ export default function App() {
       className="app-shell"
       onClick={(event) => {
         const target = event.target as HTMLElement
+        if (!target.closest('.class-switcher')) setClassMenuOpen(false)
         if (target.closest('.seat, .holding-chip, .seat-actions, .student-inspector, .student-item, .print-color-popover, button, input, select, textarea, a, label, .overlay')) {
           return
         }
@@ -553,23 +620,56 @@ export default function App() {
         <div className="brand">
           <h1>班级座位表编排器</h1>
         </div>
-        <select
-          className="search class-select"
-          value={store.activeClassId}
-          onChange={(event) => {
-            commit({ ...store, activeClassId: event.target.value })
-            setSelectedSeat(null)
-            setSelectedStudent(null)
-            setSaveLabel('')
-          }}
-          aria-label="选择班级"
-        >
-          {store.classes.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.className}
-            </option>
-          ))}
-        </select>
+        <div className="class-switcher">
+          <button
+            className="btn class-switcher-button"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={classMenuOpen}
+            aria-label="选择班级"
+            data-testid="class-switcher"
+            onClick={() => setClassMenuOpen((open) => !open)}
+          >
+            <span className="class-switcher-name">{project.className}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          {classMenuOpen ? (
+            <div className="class-menu" role="menu" data-testid="class-menu">
+              {store.classes.map((item) => (
+                <div key={item.id} className={`class-menu-row ${item.id === store.activeClassId ? 'active' : ''}`}>
+                  <button
+                    className="class-menu-item"
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={item.id === store.activeClassId}
+                    onClick={() => switchClass(item.id)}
+                  >
+                    <span className="class-menu-check" aria-hidden="true">{item.id === store.activeClassId ? '✓' : ''}</span>
+                    <span className="class-menu-label">{item.className}</span>
+                  </button>
+                  {store.classes.length > 1 ? (
+                    <button
+                      className="class-row-delete"
+                      type="button"
+                      data-testid={`delete-class-${item.id}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        askDeleteClass(item.id)
+                      }}
+                    >
+                      删除
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+              <div className="class-menu-divider" />
+              <button className="class-menu-item" type="button" role="menuitem" data-testid="new-class" onClick={createClass}>
+                <span className="class-menu-check" aria-hidden="true">＋</span>
+                <span>新建班级</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
         <nav className="page-tabs" aria-label="页面">
           {(
             [
@@ -820,7 +920,7 @@ export default function App() {
               ) : null}
               {project.snapshots.map((snapshot) => (
                 <div className="history-item" key={snapshot.id} data-testid={`save-${snapshot.id}`}>
-                  <div>
+                  <div className="snapshot-main">
                     <input
                       value={snapshot.name}
                       aria-label="重命名存档"
@@ -828,12 +928,20 @@ export default function App() {
                     />
                     <div className="muted">{new Date(snapshot.createdAt).toLocaleString('zh-CN')}</div>
                   </div>
-                  <div className="action-row">
+                  <div className="snapshot-actions">
+                    <button
+                      className="btn"
+                      type="button"
+                      data-testid={`overwrite-${snapshot.id}`}
+                      onClick={() => setSnapshotPrompt({ action: 'overwrite', id: snapshot.id, name: snapshot.name })}
+                    >
+                      覆盖
+                    </button>
                     <button
                       className="btn"
                       type="button"
                       data-testid={`restore-${snapshot.id}`}
-                      onClick={() => updateProject(restoreClassSnapshot(project, snapshot.id), '已恢复该存档')}
+                      onClick={() => setSnapshotPrompt({ action: 'restore', id: snapshot.id, name: snapshot.name })}
                     >
                       恢复
                     </button>
@@ -841,7 +949,7 @@ export default function App() {
                       className="btn"
                       type="button"
                       data-testid={`delete-${snapshot.id}`}
-                      onClick={() => updateProject(deleteClassSnapshot(project, snapshot.id), '已删除存档')}
+                      onClick={() => setSnapshotPrompt({ action: 'delete', id: snapshot.id, name: snapshot.name })}
                     >
                       删除
                     </button>
@@ -860,21 +968,6 @@ export default function App() {
             <section className="panel">
               <h2>班级与名单</h2>
               <div className="action-row" style={{ marginBottom: 10 }}>
-                <button
-                  className="btn"
-                  type="button"
-                  data-testid="new-class"
-                  onClick={() => {
-                    const created = createEmptyClass(`班级 ${store.classes.length + 1}`)
-                    commit({ ...store, classes: [...store.classes, created], activeClassId: created.id }, '已新建班级', true)
-                    track('class-create')
-                  }}
-                >
-                  新建班级
-                </button>
-                <button className="btn danger" type="button" onClick={deleteActiveClass}>
-                  删除班级
-                </button>
                 <button
                   className="btn"
                   type="button"
@@ -1071,6 +1164,52 @@ export default function App() {
         <PrintSheet project={project} style={store.printStyle} />
       </div>
       {toast ? <div className="toast">{toast}</div> : null}
+      {snapshotPrompt ? (
+        <div className="overlay no-print" data-testid="snapshot-confirm" onClick={() => setSnapshotPrompt(null)}>
+          <div className="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="snapshot-confirm-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="snapshot-confirm-title">{snapshotCopy?.title}</h2>
+            <p>{snapshotCopy?.body}</p>
+            <div className="confirm-actions">
+              <button className="btn" type="button" data-testid="snapshot-confirm-no" onClick={() => setSnapshotPrompt(null)}>
+                取消
+              </button>
+              <button
+                className={`btn ${snapshotCopy?.danger ? 'danger' : 'primary'}`}
+                type="button"
+                data-testid="snapshot-confirm-yes"
+                onClick={confirmSnapshot}
+              >
+                {snapshotCopy?.confirm}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {deleteClassId && deleteClassCopy ? (
+        <div className="overlay no-print" data-testid="delete-class-confirm" onClick={closeDeleteClass}>
+          <div className="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="delete-class-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="delete-class-title">{deleteClassCopy.title}</h2>
+            <p>{deleteClassCopy.body}</p>
+            <label className="confirm-check">
+              <input
+                type="checkbox"
+                checked={deleteClassArmed}
+                data-testid="delete-class-check"
+                onChange={(event) => setDeleteClassArmed(event.target.checked)}
+              />
+              {deleteClassCopy.check}
+            </label>
+            <div className="confirm-actions">
+              <button className="btn" type="button" data-testid="delete-class-cancel" onClick={closeDeleteClass}>
+                取消
+              </button>
+              <button className="btn danger" type="button" data-testid="delete-class-confirm-yes" disabled={!deleteClassArmed} onClick={confirmDeleteClass}>
+                {deleteClassCopy.confirm}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <input
         ref={backupFileRef}
         type="file"

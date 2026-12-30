@@ -1,6 +1,6 @@
 const PAGE_WIDTH_PT = 841.89
 const PAGE_HEIGHT_PT = 595.28
-const MARGIN_PT = 28.35
+const MARGIN_PT = 0
 
 function encode(text: string): Uint8Array {
   return new TextEncoder().encode(text)

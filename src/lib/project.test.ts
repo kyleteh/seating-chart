@@ -7,6 +7,8 @@ import {
   fillEmptySeatsFromBench,
   findStudentSeat,
   moveStudentToBench,
+  overwriteClassSnapshot,
+  removeRule,
   restoreClassSnapshot,
   saveClassSnapshot,
   shiftSeats,
@@ -256,5 +258,34 @@ describe('whole-class shifts and per-class saves', () => {
     expect(savedA.snapshots.map((item) => item.name)).toEqual(['甲班早读'])
     expect(deleteClassSnapshot(savedA, savedA.snapshots[0]!.id).snapshots).toHaveLength(0)
     expect(savedB.snapshots).toHaveLength(1)
+  })
+
+  it('overwrites one snapshot with the current seating and leaves the others', () => {
+    const saved = saveClassSnapshot(createSampleClass(), '早读', '2026-12-21T08:00:00.000Z')
+    const withSecond = saveClassSnapshot(saved, '午读', '2026-12-21T09:00:00.000Z')
+    const early = withSecond.snapshots.find((item) => item.name === '早读')!
+    const noon = withSecond.snapshots.find((item) => item.name === '午读')!
+    let current = shiftSeats(withSecond, 'left')
+    current = toggleSeatEnabled(current, 2, 2)
+    const lockedSeat = Object.keys(current.assignment).find((seat) => current.assignment[seat])
+    if (lockedSeat) current = toggleLock(current, lockedSeat)
+    const removedRule = current.rules[0]?.id
+    if (removedRule) current = removeRule(current, removedRule)
+
+    const overwritten = overwriteClassSnapshot(current, early.id, '2026-12-21T12:30:00.000Z')
+    const updated = overwritten.snapshots.find((item) => item.id === early.id)!
+    const untouched = overwritten.snapshots.find((item) => item.id === noon.id)!
+
+    expect(overwritten.snapshots).toHaveLength(2)
+    expect(updated.id).toBe(early.id)
+    expect(updated.name).toBe('早读')
+    expect(updated.createdAt).toBe('2026-12-21T12:30:00.000Z')
+    expect(updated.assignment).toEqual(current.assignment)
+    expect(updated.lockedSeatIds).toEqual(current.lockedSeatIds)
+    expect(updated.layout).toEqual(current.layout)
+    expect(updated.rules).toEqual(current.rules)
+    expect(updated.assignment).not.toEqual(early.assignment)
+    expect(untouched).toEqual(noon)
+    expect(overwritten.activeSnapshotId).toBe(early.id)
   })
 })
