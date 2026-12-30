@@ -66,7 +66,8 @@ import {
   updateStudents,
   upsertRule,
 } from './lib/project'
-import { createEmptyClass, createId, createSampleClass } from './lib/sample'
+import { createEmptyClass, createId } from './lib/sample'
+import { canRestoreSample, restoreSampleStore } from './lib/restoreSample'
 import { activePrintColors, printFontLoadSpecs, type PrintRegion, type PrintStyle } from './lib/printStyle'
 import { solveSeating } from './lib/solver'
 import { loadStore, saveStore, STORAGE_KEY } from './lib/storage'
@@ -116,6 +117,7 @@ export default function App() {
   const [snapshotPrompt, setSnapshotPrompt] = useState<{ action: SnapshotConfirmAction; id: string; name: string } | null>(null)
   const [deleteClassId, setDeleteClassId] = useState<string | null>(null)
   const [deleteClassArmed, setDeleteClassArmed] = useState(false)
+  const [restoreSampleOpen, setRestoreSampleOpen] = useState(false)
   const [classMenuOpen, setClassMenuOpen] = useState(false)
   const layoutMode = pageTab === 'layout'
   const [toast, setToast] = useState('')
@@ -374,6 +376,7 @@ export default function App() {
         redo()
       }
       if (event.key === 'Escape') {
+        setRestoreSampleOpen(false)
         setClassMenuOpen(false)
         setSelectedSeat(null)
         setSelectedStudent(null)
@@ -626,6 +629,35 @@ export default function App() {
   const deleteClassCopy = deleteTarget
     ? deleteClassConfirmCopy(deleteTarget.className, deleteTarget.students.length, deleteTarget.snapshots.length)
     : null
+  const showRestoreSample = useMemo(() => canRestoreSample(store), [store])
+
+  if (!showRestoreSample && restoreSampleOpen) setRestoreSampleOpen(false)
+
+  const confirmRestoreSample = () => {
+    if (!restoreSampleOpen) return
+    setRestoreSampleOpen(false)
+    const latest = storeRef.current
+    // Another tab may have written data before its storage event reaches this tab.
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw !== null && raw !== baseRawRef.current) {
+        const saved = parseStoredStore(raw)
+        if (saved && !canRestoreSample(saved)) {
+          applyRemoteStore(saved, raw)
+          setToast('班级数据已更新，未恢复示例班级')
+          return
+        }
+      }
+    } catch {
+      // Local storage may be unavailable; still check the current in-memory store.
+    }
+    const next = restoreSampleStore(latest)
+    if (!next) {
+      setToast('班级数据已更新，未恢复示例班级')
+      return
+    }
+    commit(next, '已恢复示例班级')
+  }
   const selected = selectedStudent ? names.get(selectedStudent) : undefined
   const filteredStudents = project.students.filter((student) => {
     const q = search.trim().toLowerCase()
@@ -1071,18 +1103,20 @@ export default function App() {
                 意见反馈
               </a>
               </div>
-              <div className="action-row" style={{ marginBottom: 10 }}>
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={() => {
-                    const sample = createSampleClass()
-                    commit({ ...store, activeClassId: sample.id, classes: [sample] }, '已恢复示例班级')
-                  }}
-                >
-                  恢复示例班级
-                </button>
-              </div>
+              {showRestoreSample ? (
+                <div className="action-row" style={{ marginBottom: 10 }}>
+                  <button
+                    className="btn restore-sample-button"
+                    type="button"
+                    data-testid="restore-sample"
+                    onClick={() => {
+                      if (canRestoreSample(storeRef.current)) setRestoreSampleOpen(true)
+                    }}
+                  >
+                    恢复示例班级
+                  </button>
+                </div>
+              ) : null}
               <div className="meta-grid">
                 <label className="field">
                   班级名称
@@ -1309,6 +1343,22 @@ export default function App() {
               </button>
               <button className="btn danger" type="button" data-testid="delete-class-confirm-yes" disabled={!deleteClassArmed} onClick={confirmDeleteClass}>
                 {deleteClassCopy.confirm}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {restoreSampleOpen && showRestoreSample ? (
+        <div className="overlay no-print" data-testid="restore-sample-confirm" onClick={() => setRestoreSampleOpen(false)}>
+          <div className="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="restore-sample-title" aria-describedby="restore-sample-body" onClick={(event) => event.stopPropagation()}>
+            <h2 id="restore-sample-title">恢复示例班级</h2>
+            <p id="restore-sample-body">将用示例班级替换当前的全部班级。确定恢复吗？</p>
+            <div className="confirm-actions restore-sample-actions">
+              <button className="btn" type="button" data-testid="restore-sample-cancel" autoFocus onClick={() => setRestoreSampleOpen(false)}>
+                取消
+              </button>
+              <button className="btn danger" type="button" data-testid="restore-sample-confirm-yes" onClick={confirmRestoreSample}>
+                确认恢复
               </button>
             </div>
           </div>

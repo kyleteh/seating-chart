@@ -320,6 +320,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .snapshot-actions .btn { flex: 0 0 auto; min-height: 44px; padding: 0 8px; white-space: nowrap; font-size: 13px; }
 .confirm-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .confirm-actions .btn { width: 100%; min-height: 48px; white-space: normal; }
+.restore-sample-button { min-height: 44px; min-width: 44px; }
+.confirm-actions.restore-sample-actions .btn { min-width: 44px; }
 .confirm-check {
   display: flex; align-items: flex-start; gap: 10px; min-height: 48px; margin-top: 8px;
   font-weight: 700; line-height: 1.4;
