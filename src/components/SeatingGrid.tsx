@@ -1,5 +1,5 @@
 import { columnGroups, displayRows, isSeatEnabled, seatId } from '../lib/geometry'
-import { EnglishName } from './EnglishName'
+import { SeatNames } from './SeatNames'
 import { conflictsForSeat, studentsWithRules } from '../lib/conflicts'
 import type { ClassProject, Conflict, Student } from '../lib/types'
 import { t } from '../i18n'
@@ -183,8 +183,7 @@ export function SeatingGrid({
                           ) : student ? (
                             <>
                               <span className="num">{student.seatNumber}</span>
-                              <span className="cn">{student.chineseName}</span>
-                              {showEnglish ? <EnglishName name={student.englishName} className="en" fontSizePx={10} minFontSizePx={8} /> : null}
+                              <SeatNames student={student} showSecondary={showEnglish} />
                             </>
                           ) : (
                             <span className="muted">{t('emptySeat')}</span>

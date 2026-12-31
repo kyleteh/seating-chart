@@ -9,6 +9,8 @@ import {
   type PrintStyle,
 } from '../lib/printStyle'
 import { EnglishName } from './EnglishName'
+import { FittedSeatNames } from './FittedSeatNames'
+import { monitorDisplayName } from '../lib/names'
 import type { ClassProject, Student } from '../lib/types'
 import { t, useLang } from '../i18n'
 
@@ -92,7 +94,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
               {t('sheetMonitor')}
             </span>
             <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
-              {project.monitor || '—'}
+              {monitorDisplayName(project.monitor, project.students, lang) || '—'}
             </span>
           </div>
           <div>
@@ -100,7 +102,7 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
               {t('sheetViceMonitor')}
             </span>
             <span className={`print-meta-value ${regionClass('text')}`} data-print-region="text" onClick={select('text')}>
-              {project.viceMonitor || '—'}
+              {monitorDisplayName(project.viceMonitor, project.students, lang) || '—'}
             </span>
           </div>
         </div>
@@ -129,7 +131,15 @@ export function PrintSheet({ project, style, interactive = false, selectedRegion
                         data-print-region="cell"
                         onClick={select('cell')}
                       >
-                        {student ? (
+                        {student && (lang === 'en' || !student.chineseName?.trim()) ? (
+                          <FittedSeatNames
+                            student={student}
+                            showSecondary={project.showEnglish}
+                            style={style}
+                            selected={interactive && style.mode === 'color' && selectedRegion === 'text'}
+                            onSelectText={select('text')}
+                          />
+                        ) : student ? (
                           <>
                             <div className="print-name">
                               <span

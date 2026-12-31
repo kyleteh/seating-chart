@@ -1,15 +1,18 @@
 import type { Student } from '../lib/types'
-import { t } from '../i18n'
+import { t, useLang } from '../i18n'
+import { localizedStudentName, studentNames } from '../lib/names'
 
 interface Props {
   students: Student[]
+  showSecondary?: boolean
   selectedStudentId: string | null
   onSelect: (studentId: string) => void
   onDropStudent: (from: { kind: 'seat' | 'student'; id: string }) => void
   onFillEmpty: () => void
 }
 
-export function HoldingBench({ students, selectedStudentId, onSelect, onDropStudent, onFillEmpty }: Props) {
+export function HoldingBench({ students, showSecondary = false, selectedStudentId, onSelect, onDropStudent, onFillEmpty }: Props) {
+  const lang = useLang()
   return (
     <section
       className="holding-bench"
@@ -48,7 +51,16 @@ export function HoldingBench({ students, selectedStudentId, onSelect, onDropStud
             onClick={() => onSelect(student.id)}
           >
             <span className="num">{student.seatNumber}</span>
-            <span>{student.chineseName}</span>
+            {lang === 'zh' && student.chineseName?.trim() ? (
+              <span>{student.chineseName}</span>
+            ) : (
+              <span className="compact-student-names">
+                <span>{localizedStudentName(student, lang)}</span>
+                {studentNames(student, showSecondary, lang).secondary ? (
+                  <small>{studentNames(student, showSecondary, lang).secondary}</small>
+                ) : null}
+              </span>
+            )}
           </button>
         ))}
       </div>

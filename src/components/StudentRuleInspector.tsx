@@ -13,6 +13,7 @@ import type {
   Student,
 } from '../lib/types'
 import { getLang, t, type MessageKey } from '../i18n'
+import { localizedStudentName, studentNames } from '../lib/names'
 
 interface Props {
   project: ClassProject
@@ -256,7 +257,7 @@ export function StudentRuleInspector({
                   })
                 }
               >
-                {item.chineseName}
+                {localizedStudentName(item)}
               </button>
             ))}
         </div>
@@ -278,7 +279,9 @@ export function StudentRuleInspector({
       <div className="inspector-head">
         <div>
           <strong data-testid="selected-student-name">
-            {student.chineseName}{getLang() === 'zh' ? `（${student.seatNumber}）` : ` (${student.seatNumber})`}
+            {localizedStudentName(student)}{getLang() === 'zh' ? `（${student.seatNumber}）` : ` (${student.seatNumber})`}{studentNames(student, project.showEnglish).secondary && (getLang() === 'en' || !student.chineseName?.trim()) ? (
+              <small className="student-secondary-inline"> {studentNames(student, project.showEnglish).secondary}</small>
+            ) : null}
           </strong>
           <div className="muted">{pos ? t('rowColLabel', { row: pos.row, col: pos.col }) : t('benchShort')}</div>
         </div>

@@ -12,7 +12,7 @@ import {
   type PrintRegion,
   type PrintStyle,
 } from '../lib/printStyle'
-import { t, type MessageKey } from '../i18n'
+import { t, useLang, type MessageKey } from '../i18n'
 
 interface Props {
   style: PrintStyle
@@ -142,6 +142,7 @@ function ColorEditor({
 }
 
 export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSelectRegion }: Props) {
+  const lang = useLang()
   const selected = PRINT_REGIONS.find((item) => item.id === selectedRegion) ?? null
 
   useEffect(() => {
@@ -167,7 +168,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           </select>
         </label>
         <SizeControl
-          label={t('chineseSize')}
+          label={t(lang === 'en' ? 'mainNameSize' : 'chineseSize')}
           testId="print-cn-size"
           value={style.chineseSize}
           onCommit={(chineseSize) => onChange({ ...style, chineseSize })}
@@ -187,7 +188,7 @@ export function PrintDesigner({ style, selectedRegion, pickerAt, onChange, onSel
           </select>
         </label>
         <SizeControl
-          label={t('englishSize')}
+          label={t(lang === 'en' ? 'secondaryNameSize' : 'englishSize')}
           testId="print-en-size"
           value={style.englishSize}
           onCommit={(englishSize) => onChange({ ...style, englishSize })}

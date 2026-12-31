@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { displayName, ruleIsSatisfied, ruleTitle } from '../lib/conflicts'
+import { localizedStudentName } from '../lib/names'
 import { adjacentScopeLabel, notAdjacentScopeLabel, parseSeatId } from '../lib/geometry'
 import { lockedStudents } from '../lib/project'
 import { RULE_CATEGORIES, rulesOfType } from '../lib/ruleGroups'
@@ -285,7 +286,7 @@ export function RulesPanel({
               })
             }
           >
-            {student.chineseName}
+            {localizedStudentName(student)}
           </button>
         ))}
       </div>

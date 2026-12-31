@@ -58,6 +58,8 @@ export interface ClassProject {
   rules: Rule[]
   assignment: Record<string, string | null>
   lockedSeatIds: string[]
+  /** Show the secondary name: English in Chinese UI, Chinese in English UI.
+   * The historical key is retained for local storage, backups, Drive and tab sync. */
   showEnglish: boolean
   snapshots: Snapshot[]
   avoidPreviousDeskMate: boolean

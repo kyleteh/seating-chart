@@ -12,6 +12,7 @@ import { countsOfStore, countsOfText } from './lib/archiveCompare'
 import { DriveOnboarding } from './components/DriveOnboarding'
 import { DriveSyncStrip } from './components/DriveSyncStrip'
 import { HoldingBench } from './components/HoldingBench'
+import { localizedStudentName } from './lib/names'
 import { PrintDesigner } from './components/PrintDesigner'
 import { PrintSheet } from './components/PrintSheet'
 import { RulesPanel } from './components/RulesPanel'
@@ -909,8 +910,8 @@ export default function App() {
                     title={project.showEnglish ? t('hideEnglish') : t('showEnglish')}
                     onClick={() => updateProject({ ...project, showEnglish: !project.showEnglish }, project.showEnglish ? t('englishHidden') : t('englishShown'))}
                   >
-                    <span className="chart-action-full">{t('showEnglish')}</span>
-                    <span className="chart-action-short">{t('englishShort')}</span>
+                    <span className="chart-action-full">{lang === 'en' && project.showEnglish ? t('hideEnglish') : t('showEnglish')}</span>
+                    <span className="chart-action-short">{lang === 'en' ? (project.showEnglish ? t('hideChineseShort') : t('showChineseShort')) : t('englishShort')}</span>
                   </button>
                 </div>
                 {project.lockedSeatIds.length > 0 ? (
@@ -944,6 +945,7 @@ export default function App() {
               </div>
               <HoldingBench
                 students={unassignedStudents(project)}
+                showSecondary={project.showEnglish}
                 selectedStudentId={selectedStudent && !findStudentSeat(project, selectedStudent) ? selectedStudent : null}
                 onSelect={(studentId) => {
                   if (selectedStudent === studentId && !findStudentSeat(project, studentId)) {
@@ -1233,7 +1235,7 @@ export default function App() {
                 ))}
               </div>
               {unassignedStudents(project).length > 0 ? (
-                <p className="help">{t('unseatedList', { names: unassignedStudents(project).map((student) => student.chineseName).join(t('listSep')) })}</p>
+                <p className="help">{t('unseatedList', { names: unassignedStudents(project).map((student) => localizedStudentName(student)).join(t('listSep')) })}</p>
               ) : null}
             </section>
           </div>

@@ -8,7 +8,8 @@ import {
   adjacentScopeLabel,
 } from './geometry'
 import type { ClassProject, Conflict, Layout, Rule, SeatPos, Student } from './types'
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
+import { localizedStudentName } from './names'
 
 export function invertAssignment(assignment: Record<string, string | null>): Map<string, string> {
   const map = new Map<string, string>()
@@ -24,6 +25,7 @@ export function studentById(students: Student[]): Map<string, Student> {
 
 export function displayName(student: Student | undefined, fallback?: string): string {
   if (!student) return fallback ?? t('unknownStudent')
+  if (getLang() === 'en') return localizedStudentName(student, 'en') || fallback || t('unknownStudent')
   return student.chineseName || student.englishName || student.seatNumber || fallback || t('unknownStudent')
 }
 
